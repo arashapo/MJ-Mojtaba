@@ -22,10 +22,10 @@
       </div>
       <div class="toolbar-divider"></div>
       <div class="timeframes" id="timeframes">
-        <button data-frame="1m">1m</button><button data-frame="5m">5m</button><button data-frame="15m" class="active">15m</button><button data-frame="30m">30m</button><button data-frame="1H">1H</button><button data-frame="4H">4H</button><button data-frame="1D">1D</button><button data-frame="1W">1W</button>
+        <button data-frame="1m" disabled>1m</button><button data-frame="5m" disabled>5m</button><button data-frame="15m" class="active">15m</button><button data-frame="30m" disabled>30m</button><button data-frame="1H" disabled>1H</button><button data-frame="4H" disabled>4H</button><button data-frame="1D" disabled>1D</button><button data-frame="1W" disabled>1W</button>
       </div>
       <div class="top-actions">
-        <span class="market-status"><i></i> بازار نمایشی</span>
+        <span class="market-status"><i id="connectionDot"></i><span id="connectionLabel">M15 تاریخی · در انتظار اتصال</span></span>
         <button class="icon-button" id="openSettings" title="تنظیمات" aria-label="تنظیمات">⚙</button>
         <div class="avatar">M</div>
       </div>
@@ -53,20 +53,20 @@
           <div class="chart-header">
             <div class="instrument">
               <div class="instrument-icon">€</div>
-              <div><h1 id="chartPair">EUR/USD <span class="live-dot"></span></h1><p>بازار ارز <span>·</span> <span id="chartFrame">۱۵ دقیقه</span></p></div>
+              <div><h1 id="chartPair">EUR/USD</h1><p>بازار ارز <span>·</span> <span id="chartFrame">۱۵ دقیقه</span></p></div>
             </div>
-            <div class="chart-price"><strong id="price">1.08426</strong><span class="positive" id="change">+0.18%  +0.00194</span></div>
-            <div class="chart-actions"><button class="subtle-button" id="indicatorsButton">ƒx اندیکاتورها</button><button class="icon-button" title="تمام صفحه">⛶</button><button class="icon-button" title="بیشتر">•••</button></div>
+            <div class="chart-price"><strong id="price">—</strong><span class="positive" id="change">بدون داده</span></div>
+            <div class="chart-actions"><label class="side-select-label" for="priceSide">قیمت</label><select id="priceSide" class="side-select"><option value="bid">Bid</option><option value="ask">Ask</option></select><button class="subtle-button" id="indicatorsButton">ƒx اندیکاتورها</button><button class="icon-button" title="تمام صفحه">⛶</button><button class="icon-button" title="بیشتر">•••</button></div>
           </div>
-          <div class="chart-legend"><span class="legend-green">●</span> O <b id="openVal">1.08392</b> <span class="legend-red">●</span> H <b id="highVal">1.08461</b> <span class="legend-green">●</span> L <b id="lowVal">1.08370</b> <span> C <b id="closeVal">1.08426</b></span></div>
-          <div class="chart-wrap"><canvas id="chartCanvas" aria-label="نمودار کندل آزمایشی"></canvas><div class="chart-watermark">MJ<span>•</span></div><div class="chart-tooltip" id="chartTooltip">داده‌ها نمایشی هستند</div></div>
-          <div class="chart-bottom"><span>◷ ۱۴:۳۰:۰۰ (UTC+3:30)</span><span>درصدی　 لگاریتمی　 خودکار</span></div>
+          <div class="data-provenance"><span class="source-pill">منبع داده: <b id="dataSource">Dukascopy</b></span><span id="dataStatus">در انتظار اتصال به فید تاریخی</span></div><div class="chart-legend"><span class="legend-green">●</span> O <b id="openVal">—</b> <span class="legend-red">●</span> H <b id="highVal">—</b> <span class="legend-green">●</span> L <b id="lowVal">—</b> <span> C <b id="closeVal">—</b></span></div>
+          <div class="chart-wrap"><canvas id="chartCanvas" aria-label="نمودار کندل تاریخی ۱۵ دقیقه‌ای"></canvas><div class="chart-watermark">MJ<span>•</span></div><div class="chart-tooltip" id="chartTooltip">داده‌ای دریافت نشده است</div></div>
+          <div class="chart-bottom"><span id="lastCandleTime">آخرین کندل: —</span><span>تایم‌فریم ثابت: M15 · UTC</span></div>
         </div>
         <div class="lower-panels">
-          <section class="indicator-card glass"><div class="section-title"><div><b>RSI (14)</b><small>شاخص قدرت نسبی</small></div><span class="indicator-value">54.28</span></div><div class="mini-chart" id="rsiChart"></div></section>
-          <section class="indicator-card glass"><div class="section-title"><div><b>حجم معاملات</b><small>Volume · داده آزمایشی</small></div><span class="muted">—</span></div><div class="volume-bars" id="volumeBars"></div></section>
+          <section class="indicator-card glass"><div class="section-title"><div><b>RSI (14)</b><small>محاسبه‌شده از کندل‌های دریافتی</small></div><span class="indicator-value" id="rsiValue">—</span></div><div class="mini-chart"><canvas id="rsiCanvas"></canvas></div></section>
+          <section class="indicator-card glass"><div class="section-title"><div><b>حجم معاملات</b><small id="volumeCaption">در انتظار داده</small></div><span class="muted">M15</span></div><div class="volume-bars" id="volumeBars"></div></section>
         </div>
-        <footer class="statusbar"><span><i class="status-dot"></i> رابط کاربری آزمایشی</span><span>بدون اتصال به داده زنده</span><span>نسخه 0.1.0</span></footer>
+        <footer class="statusbar"><span><i class="status-dot"></i> نمایشگر داده تاریخی</span><span>بدون سیگنال یا اجرای معامله</span><span>نسخه 0.2.0 · M15</span></footer>
       </section>
 
       <aside class="watchlist glass" id="watchlist">
@@ -74,12 +74,12 @@
         <div class="watchlist-search"><span>⌕</span><input id="searchPairs" placeholder="جستجوی نماد..." aria-label="جستجوی نماد"></div>
         <div class="watchlist-label"><span>نماد</span><span>آخرین قیمت</span><span>٪</span></div>
         <div class="pair-list" id="pairList">
-          <button class="pair-row selected" data-pair="EUR/USD"><span class="pair-name"><i class="coin euro">€</i><span><b>EUR/USD</b><small>یورو / دلار</small></span></span><strong>1.08426</strong><em class="up">+0.18%</em></button>
-          <button class="pair-row" data-pair="GBP/USD"><span class="pair-name"><i class="coin pound">£</i><span><b>GBP/USD</b><small>پوند / دلار</small></span></span><strong>1.27183</strong><em class="up">+0.24%</em></button>
+          <button class="pair-row selected" data-pair="EUR/USD"><span class="pair-name"><i class="coin euro">€</i><span><b>EUR/USD</b><small>یورو / دلار</small></span></span><strong>—</strong><em class="muted">—</em></button>
+          <button class="pair-row" data-pair="GBP/USD"><span class="pair-name"><i class="coin pound">£</i><span><b>GBP/USD</b><small>پوند / دلار</small></span></span><strong>—</strong><em class="muted">—</em></button>
           <button class="pair-row" data-pair="USD/JPY"><span class="pair-name"><i class="coin yen">¥</i><span><b>USD/JPY</b><small>دلار / ین</small></span></span><strong>149.382</strong><em class="down">−0.12%</em></button>
           <button class="pair-row" data-pair="USD/CHF"><span class="pair-name"><i class="coin franc">₣</i><span><b>USD/CHF</b><small>دلار / فرانک</small></span></span><strong>0.88214</strong><em class="down">−0.08%</em></button>
           <button class="pair-row" data-pair="AUD/USD"><span class="pair-name"><i class="coin aud">A</i><span><b>AUD/USD</b><small>دلار استرالیا</small></span></span><strong>0.65872</strong><em class="up">+0.31%</em></button>
-          <button class="pair-row" data-pair="USD/CAD"><span class="pair-name"><i class="coin cad">C</i><span><b>USD/CAD</b><small>دلار کانادا</small></span></span><strong>1.36791</strong><em class="down">−0.16%</em></button>
+          <button class="pair-row" data-pair="USD/CAD"><span class="pair-name"><i class="coin cad">C</i><span><b>USD/CAD</b><small>دلار کانادا</small></span></span><strong>—</strong><em class="muted">—</em></button>
           <button class="pair-row" data-pair="NZD/USD"><span class="pair-name"><i class="coin nzd">N</i><span><b>NZD/USD</b><small>دلار نیوزیلند</small></span></span><strong>0.61245</strong><em class="up">+0.09%</em></button>
         </div>
         <div class="watchlist-footer"><span class="plus">＋</span> افزودن نماد <span class="muted">به‌زودی</span></div>
