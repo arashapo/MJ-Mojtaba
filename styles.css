@@ -150,3 +150,18 @@ body{background:radial-gradient(ellipse 55% 38% at 12% 8%,color-mix(in srgb,var(
 .settings-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:16px}
 .settings-footer .done-settings-button{margin:0;background:linear-gradient(135deg,#8198ff,#586dc5);color:white}
 @media(max-width:560px){.settings-content{grid-template-columns:1fr}.chart-background-settings{padding-right:0;border-right:0;border-top:1px solid var(--line);padding-top:16px}.settings-modal{padding:17px}.settings-head h2{font-size:17px}}
+
+/* Historical M15 data provenance and controls */
+.market-status{display:flex;align-items:center;gap:6px}
+.market-status i{margin:0;background:#e6b85c;box-shadow:none}
+.data-provenance{display:flex;align-items:center;gap:12px;padding:7px 20px 2px;color:#8d9bb3;font-size:9px}
+.source-pill{border:1px solid rgba(130,151,255,.24);background:rgba(119,139,255,.09);border-radius:7px;padding:4px 8px;color:#c1cbff}
+.source-pill b{color:#dce4ff}
+.side-select-label{font-size:9px;color:#8d9bb3}
+.side-select{border:1px solid var(--line);border-radius:8px;background:#111d31;color:#dce4ff;padding:6px 8px;font:10px Vazirmatn}
+.timeframes button:disabled{opacity:.35;cursor:not-allowed}
+.mini-chart{height:40px}
+.mini-chart canvas{width:100%;height:100%;display:block}
+#volumeBars i{min-width:2px}
+#dataStatus{direction:ltr;text-align:left}
+@media(max-width:760px){.data-provenance{padding:7px 12px;flex-wrap:wrap}.side-select-label{display:none}}
