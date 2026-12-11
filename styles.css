@@ -165,3 +165,10 @@ body{background:radial-gradient(ellipse 55% 38% at 12% 8%,color-mix(in srgb,var(
 #volumeBars i{min-width:2px}
 #dataStatus{direction:ltr;text-align:left}
 @media(max-width:760px){.data-provenance{padding:7px 12px;flex-wrap:wrap}.side-select-label{display:none}}
+
+/* Functional chart interaction refinements */
+#chartCanvas{touch-action:none;cursor:crosshair}
+.lower-panels[hidden]{display:none!important}
+#fullscreenButton{cursor:pointer}
+.chart-card:fullscreen{width:100vw;height:100vh;overflow:auto;border-radius:0;padding:16px;background:#080d18}
+.chart-card:fullscreen .chart-wrap{min-height:65vh}
