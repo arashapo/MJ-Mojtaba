@@ -14,7 +14,8 @@ const instruments = {
   usdchf: { pair: "USD/CHF", digits: 5 },
   audusd: { pair: "AUD/USD", digits: 5 },
   usdcad: { pair: "USD/CAD", digits: 5 },
-  nzdusd: { pair: "NZD/USD", digits: 5 }
+  nzdusd: { pair: "NZD/USD", digits: 5 },
+  gbpjpy: { pair: "GBP/JPY", digits: 3 }
 };
 const cache = new Map();
 const mime = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8" };
@@ -23,9 +24,7 @@ function send(res, status, body) {
   res.writeHead(status, {
     "Content-Type":"application/json; charset=utf-8",
     "Cache-Control":"no-store",
-    "Access-Control-Allow-Origin":"*",
-    "Access-Control-Allow-Methods":"GET, OPTIONS",
-    "Access-Control-Allow-Headers":"Content-Type"
+    "X-Content-Type-Options":"nosniff"
   });
   res.end(JSON.stringify(body));
 }
@@ -38,10 +37,14 @@ function normalizeCandle(row) {
 async function candles(url, res) {
   const instrument = (url.searchParams.get("pair") || "eurusd").toLowerCase();
   const side = (url.searchParams.get("side") || "bid").toLowerCase();
-  const requestedDays = Number(url.searchParams.get("days") || 7);
-  const days = Number.isFinite(requestedDays) ? Math.min(14, Math.max(1, Math.floor(requestedDays))) : 7;
+  const daysParam = url.searchParams.get("days");
+  const requestedDays = daysParam === null ? 7 : Number(daysParam);
   if (!instruments[instrument]) return send(res,400,{error:"جفت‌ارز پشتیبانی نمی‌شود.",source:SOURCE});
   if (!["bid","ask"].includes(side)) return send(res,400,{error:"نوع قیمت باید Bid یا Ask باشد.",source:SOURCE});
+  if (!Number.isInteger(requestedDays) || requestedDays < 1 || requestedDays > 14) {
+    return send(res,400,{error:"تعداد روز باید عدد صحیح بین ۱ تا ۱۴ باشد.",source:SOURCE});
+  }
+  const days = requestedDays;
 
   const key = instrument + ":" + side + ":" + days;
   const cached = cache.get(key);
@@ -130,7 +133,7 @@ async function serveStatic(url,res) {
   }
 }
 const server = http.createServer(async (req,res) => {
-  if (req.method === "OPTIONS") { res.writeHead(204,{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}); return res.end(); }
+  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   if (req.method !== "GET") { res.writeHead(405); return res.end("Method not allowed"); }
   const url = new URL(req.url,"http://127.0.0.1");
   if (url.pathname === "/api/health") return send(res,200,{ok:true,source:SOURCE,timeframe:"M15",mode:"historical"});
