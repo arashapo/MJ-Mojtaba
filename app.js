@@ -133,6 +133,7 @@
     $("#searchPairs").value="";
     $("#searchPairs").placeholder="جستجو در "+sourcePairs[activeSource].length+" جفت‌ارز...";
     $("#watchlistSource").textContent=activeSource==="candl"?"Candl Replay":"Dukascopy";
+    $("#pairCountNote").textContent=sourcePairs[activeSource].length+" جفت‌ارز اصلی در این منبع";
     $("#candlImportButton").hidden=activeSource!=="candl";
     $("#candlSiteLink").hidden=activeSource!=="candl";
     $("#priceSide").disabled=activeSource==="candl";
@@ -164,9 +165,8 @@
   $("#dataProvider").addEventListener("change",event=>{
     activeSource=event.target.value==="candl"?"candl":"dukascopy";
     try{localStorage.setItem("mj-data-source",activeSource);}catch(_){}
-    if(!sourcePairs[activeSource].includes(activePair))activePair=sourcePairs[activeSource][0];
-    $("#activePair").textContent=activePair;$("#chartPair").textContent=activePair;
-    renderSourcePairs();selectPair(activePair);
+    const nextPair=sourcePairs[activeSource].includes(activePair)?activePair:sourcePairs[activeSource][0];
+    renderSourcePairs();selectPair(nextPair);
     notify(activeSource==="candl"?"جفت‌ارزهای Candl نمایش داده شد؛ برای نمودار CSV را وارد کن.":"جفت‌ارزهای Dukascopy نمایش داده شد.");
   });
   $("#candlImportButton").addEventListener("click",()=>$("#candlCsvFile").click());
