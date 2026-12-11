@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Lightweight M15 historical forex chart viewer",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node --check app.js && node --check server.js",
+    "test": "npm run check"
   },
   "engines": {
     "node": ">=20"
