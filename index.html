@@ -56,9 +56,9 @@
               <div><h1 id="chartPair">EUR/USD</h1><p>بازار ارز <span>·</span> <span id="chartFrame">۱۵ دقیقه</span></p></div>
             </div>
             <div class="chart-price"><strong id="price">—</strong><span class="positive" id="change">بدون داده</span></div>
-            <div class="chart-actions"><label class="side-select-label" for="priceSide">قیمت</label><select id="priceSide" class="side-select"><option value="bid">Bid</option><option value="ask">Ask</option></select><button class="subtle-button" id="indicatorsButton">ƒx اندیکاتورها</button><button class="icon-button" id="fullscreenButton" title="تمام صفحه" aria-label="تمام صفحه">⛶</button><button class="icon-button" title="بیشتر">•••</button></div>
+            <div class="chart-actions"><label class="side-select-label" for="dataProvider">منبع</label><select id="dataProvider" class="side-select" aria-label="انتخاب منبع داده"><option value="dukascopy">Dukascopy</option><option value="candl">Candl Replay</option></select><button class="subtle-button" id="candlImportButton" type="button" hidden>ورود CSV</button><input id="candlCsvFile" type="file" accept=".csv,text/csv" hidden><a class="source-site-link" id="candlSiteLink" href="https://candlreplay.com/" target="_blank" rel="noopener" hidden>سایت</a><label class="side-select-label" for="priceSide">قیمت</label><select id="priceSide" class="side-select"><option value="bid">Bid</option><option value="ask">Ask</option></select><button class="subtle-button" id="indicatorsButton">ƒx اندیکاتورها</button><button class="icon-button" id="fullscreenButton" title="تمام صفحه" aria-label="تمام صفحه">⛶</button><button class="icon-button" title="بیشتر">•••</button></div>
           </div>
-          <div class="data-provenance"><span class="source-pill">منبع داده: <b id="dataSource">Dukascopy</b></span><span id="dataStatus">در انتظار اتصال به فید تاریخی</span></div><div class="chart-legend"><span class="legend-green">●</span> O <b id="openVal">—</b> <span class="legend-red">●</span> H <b id="highVal">—</b> <span class="legend-green">●</span> L <b id="lowVal">—</b> <span> C <b id="closeVal">—</b></span></div>
+          <div class="data-provenance"><span class="source-pill">منبع داده: <b id="dataSource">Dukascopy</b></span><span class="source-pill">فهرست جفت‌ارزها: <b id="watchlistSource">Dukascopy</b></span><span id="dataStatus">در انتظار اتصال به فید تاریخی</span></div><div class="chart-legend"><span class="legend-green">●</span> O <b id="openVal">—</b> <span class="legend-red">●</span> H <b id="highVal">—</b> <span class="legend-green">●</span> L <b id="lowVal">—</b> <span> C <b id="closeVal">—</b></span></div>
           <div class="chart-wrap"><canvas id="chartCanvas" aria-label="نمودار کندل تاریخی ۱۵ دقیقه‌ای"></canvas><div class="chart-watermark">MJ<span>•</span></div><div class="chart-tooltip" id="chartTooltip">داده‌ای دریافت نشده است</div></div>
           <div class="chart-bottom"><span id="lastCandleTime">آخرین کندل: —</span><span>تایم‌فریم ثابت: M15 · UTC</span></div>
         </div>
@@ -70,7 +70,7 @@
       </section>
 
       <aside class="watchlist glass" id="watchlist">
-        <div class="watchlist-heading"><div><h2>قیمت‌ها</h2><small>فهرست پیگیری</small></div><button class="tiny-button" id="collapseWatchlist" title="جمع کردن">›</button></div>
+        <div class="watchlist-heading"><div><h2>جفت‌ارزها</h2><small>بر اساس منبع انتخاب‌شده</small></div><button class="tiny-button" id="collapseWatchlist" title="جمع کردن">›</button></div>
         <div class="watchlist-search"><span>⌕</span><input id="searchPairs" placeholder="جستجوی نماد..." aria-label="جستجوی نماد"></div>
         <div class="watchlist-label"><span>نماد</span><span>آخرین قیمت</span><span>٪</span></div>
         <div class="pair-list" id="pairList">
@@ -82,7 +82,7 @@
           <button class="pair-row" data-pair="USD/CAD"><span class="pair-name"><i class="coin cad">C</i><span><b>USD/CAD</b><small>دلار کانادا</small></span></span><strong>—</strong><em class="muted">—</em></button>
           <button class="pair-row" data-pair="NZD/USD"><span class="pair-name"><i class="coin nzd">N</i><span><b>NZD/USD</b><small>دلار نیوزیلند</small></span></span><strong>—</strong><em class="muted">—</em></button>
         </div>
-        <div class="watchlist-footer"><span class="plus">＋</span> افزودن نماد <span class="muted">به‌زودی</span></div>
+        <div class="watchlist-footer"><span class="muted" id="pairCountNote">فهرست منبع انتخاب‌شده</span></div>
       </aside>
     </main>
 
