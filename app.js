@@ -76,6 +76,119 @@
     notify("برای تغییر نماد، یکی از جفت‌ارزهای فهرست سمت راست را انتخاب کن.");
   });
 
+
+  // Appearance settings: saved locally in this browser/device.
+  const defaultTheme = {
+    appBg:"#070b14", panelBg:"#17243b", toolsBg:"#18253c",
+    watchBg:"#18253c", chartBg:"#0b1424", accent:"#829aff", text:"#e8edf8"
+  };
+  const themeKeys = Object.keys(defaultTheme);
+  let themeValues = {...defaultTheme};
+  try {
+    const savedTheme = JSON.parse(localStorage.getItem("mj-appearance") || "{}");
+    themeKeys.forEach(key => { if (/^#[0-9a-f]{6}$/i.test(savedTheme[key] || "")) themeValues[key] = savedTheme[key]; });
+  } catch (_) {}
+  function applyTheme() {
+    const root = document.documentElement;
+    root.style.setProperty("--app-bg", themeValues.appBg);
+    root.style.setProperty("--panel-bg", themeValues.panelBg);
+    root.style.setProperty("--tools-bg", themeValues.toolsBg);
+    root.style.setProperty("--watch-bg", themeValues.watchBg);
+    root.style.setProperty("--chart-bg", themeValues.chartBg);
+    root.style.setProperty("--accent", themeValues.accent);
+    root.style.setProperty("--user-text", themeValues.text);
+    themeKeys.forEach(key => {
+      const input = document.querySelector('[data-theme-color="' + key + '"]');
+      if (input) input.value = themeValues[key];
+    });
+    try { localStorage.setItem("mj-appearance", JSON.stringify(themeValues)); } catch (_) {}
+  }
+  const settingsBackdrop = $("#settingsBackdrop");
+  const closeSettings = () => { settingsBackdrop.classList.remove("open"); settingsBackdrop.setAttribute("aria-hidden","true"); };
+  $("#openSettings").addEventListener("click", () => { settingsBackdrop.classList.add("open"); settingsBackdrop.setAttribute("aria-hidden","false"); });
+  $("#closeSettings").addEventListener("click", closeSettings);
+  $("#doneSettings").addEventListener("click", closeSettings);
+  settingsBackdrop.addEventListener("click", e => { if (e.target === settingsBackdrop) closeSettings(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeSettings(); });
+  $("[data-theme-color]").forEach(input => input.addEventListener("input", () => {
+    themeValues[input.dataset.themeColor] = input.value;
+    applyTheme();
+  }));
+  $("#resetAppearance").addEventListener("click", async () => {
+    themeValues = {...defaultTheme};
+    applyTheme();
+    await deleteSavedChartImage();
+    applyChartImage(null);
+    $("#imageStatus").textContent = "تصویری انتخاب نشده است.";
+    $("#imageOpacity").value = 28;
+    $("#imageOpacityValue").textContent = "۲۸٪";
+    notify("تنظیمات ظاهری به حالت پیش‌فرض برگشت.");
+  });
+  const imageDbPromise = new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) return reject(new Error("IndexedDB unavailable"));
+    const request = indexedDB.open("MJAppearanceDB", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("assets");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  async function saveChartImage(blob) {
+    const db = await imageDbPromise;
+    return new Promise((resolve,reject) => {
+      const tx = db.transaction("assets","readwrite");
+      tx.objectStore("assets").put(blob,"chart-background");
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+  }
+  async function getSavedChartImage() {
+    const db = await imageDbPromise;
+    return new Promise((resolve,reject) => {
+      const request = db.transaction("assets","readonly").objectStore("assets").get("chart-background");
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async function deleteSavedChartImage() {
+    try {
+      const db = await imageDbPromise;
+      await new Promise((resolve,reject) => {
+        const tx = db.transaction("assets","readwrite");
+        tx.objectStore("assets").delete("chart-background");
+        tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {}
+  }
+  let chartImageUrl = null;
+  function applyChartImage(blob) {
+    if (chartImageUrl) URL.revokeObjectURL(chartImageUrl);
+    chartImageUrl = blob ? URL.createObjectURL(blob) : null;
+    document.documentElement.style.setProperty("--chart-image", chartImageUrl ? 'url("' + chartImageUrl + '")' : "none");
+    $("#imageStatus").textContent = blob ? "تصویر پس‌زمینه ذخیره شد." : "هنوز تصویری انتخاب نشده است.";
+  }
+  $("#chartBackgroundImage").addEventListener("change", async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { notify("لطفاً یک فایل تصویری انتخاب کن."); return; }
+    if (file.size > 8 * 1024 * 1024) { notify("حجم تصویر باید کمتر از ۸ مگابایت باشد."); e.target.value=""; return; }
+    try {
+      await saveChartImage(file);
+      applyChartImage(file);
+      notify("تصویر پس‌زمینه نمودار ذخیره شد.");
+    } catch (_) { notify("ذخیره تصویر ممکن نشد؛ مرورگر اجازه ذخیره‌سازی نداد."); }
+    e.target.value = "";
+  });
+  $("#removeChartImage").addEventListener("click", async () => {
+    await deleteSavedChartImage();
+    applyChartImage(null);
+    notify("تصویر پس‌زمینه حذف شد.");
+  });
+  $("#imageOpacity").addEventListener("input", e => {
+    document.documentElement.style.setProperty("--chart-image-opacity", Number(e.target.value)/100);
+    $("#imageOpacityValue").textContent = e.target.value + "٪";
+  });
+  applyTheme();
+  document.documentElement.style.setProperty("--chart-image-opacity", Number($("#imageOpacity").value)/100);
+  getSavedChartImage().then(applyChartImage).catch(() => {});
+
   function drawChart() {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
