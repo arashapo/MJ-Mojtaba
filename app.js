@@ -8,15 +8,19 @@
   let activeFrame = "15m";
   let activePair = "EUR/USD";
   let toastTimer;
+  let chartData = [];
+  let currentSide = "bid";
+  let fetchController = null;
+  const API_BASE = location.hostname.endsWith("github.io") ? "http://127.0.0.1:8787" : "";
 
   const pairs = {
-    "EUR/USD": {price:"1.08426", change:"+0.18%  +0.00194", open:"1.08392", high:"1.08461", low:"1.08370", close:"1.08426", label:"یورو / دلار", symbol:"€"},
-    "GBP/USD": {price:"1.27183", change:"+0.24%  +0.00304", open:"1.26870", high:"1.27210", low:"1.26840", close:"1.27183", label:"پوند / دلار", symbol:"£"},
-    "USD/JPY": {price:"149.382", change:"−0.12%  −0.180", open:"149.570", high:"149.620", low:"149.310", close:"149.382", label:"دلار / ین", symbol:"¥"},
-    "USD/CHF": {price:"0.88214", change:"−0.08%  −0.00071", open:"0.88280", high:"0.88301", low:"0.88190", close:"0.88214", label:"دلار / فرانک", symbol:"₣"},
-    "AUD/USD": {price:"0.65872", change:"+0.31%  +0.00203", open:"0.65680", high:"0.65910", low:"0.65652", close:"0.65872", label:"دلار استرالیا", symbol:"A"},
-    "USD/CAD": {price:"1.36791", change:"−0.16%  −0.00220", open:"1.37010", high:"1.37040", low:"1.36750", close:"1.36791", label:"دلار کانادا", symbol:"C"},
-    "NZD/USD": {price:"0.61245", change:"+0.09%  +0.00055", open:"0.61180", high:"0.61280", low:"0.61155", close:"0.61245", label:"دلار نیوزیلند", symbol:"N"}
+    "EUR/USD": {label:"یورو / دلار",symbol:"€",instrument:"eurusd",digits:5},
+    "GBP/USD": {label:"پوند / دلار",symbol:"£",instrument:"gbpusd",digits:5},
+    "USD/JPY": {label:"دلار / ین",symbol:"¥",instrument:"usdjpy",digits:3},
+    "USD/CHF": {label:"دلار / فرانک",symbol:"₣",instrument:"usdchf",digits:5},
+    "AUD/USD": {label:"دلار استرالیا",symbol:"A",instrument:"audusd",digits:5},
+    "USD/CAD": {label:"دلار کانادا",symbol:"C",instrument:"usdcad",digits:5},
+    "NZD/USD": {label:"دلار نیوزیلند",symbol:"N",instrument:"nzdusd",digits:5}
   };
   const frameNames = {"1m":"۱ دقیقه","5m":"۵ دقیقه","15m":"۱۵ دقیقه","30m":"۳۰ دقیقه","1H":"۱ ساعت","4H":"۴ ساعت","1D":"روزانه","1W":"هفتگی"};
   function notify(message) {
@@ -25,35 +29,82 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
   }
-  function selectPair(pair) {
-    if (!pairs[pair]) return;
-    activePair = pair;
-    const p = pairs[pair];
-    $("#activePair").textContent = pair;
-    $("#chartPair").innerHTML = pair + ' <span class="live-dot"></span>';
-    $("#price").textContent = p.price;
-    $("#change").textContent = p.change;
-    $("#change").className = p.change.startsWith("+") ? "positive" : "down";
-    $("#openVal").textContent = p.open;
-    $("#highVal").textContent = p.high;
-    $("#lowVal").textContent = p.low;
-    $("#closeVal").textContent = p.close;
-    $$(".pair-row").forEach(row => row.classList.toggle("selected", row.dataset.pair === pair));
-    drawChart();
+  function setConnection(state, message) {
+    const label=$("#connectionLabel"), dot=$("#connectionDot");
+    if(label) label.textContent=message;
+    if(dot){dot.style.background=state==="ok"?"#43e0b0":state==="loading"?"#e6b85c":"#ff8298";dot.style.boxShadow=state==="ok"?"0 0 10px #43e0b088":"none";}
+  }
+  function priceText(value){return Number(value).toFixed(pairs[activePair].digits);}
+  function updatePairNumbers(){
+    const row=$$('.pair-row').find(item=>item.dataset.pair===activePair);
+    if(!chartData.length){
+      $("#price").textContent="—";$("#change").textContent="بدون داده";
+      $("#openVal").textContent=$("#highVal").textContent=$("#lowVal").textContent=$("#closeVal").textContent="—";
+      if(row){row.querySelector("strong").textContent="—";row.querySelector("em").textContent="—";}
+      return;
+    }
+    const last=chartData[chartData.length-1],prev=chartData.length>1?chartData[chartData.length-2]:last;
+    const pct=prev.close?((last.close-prev.close)/prev.close)*100:0;
+    $("#price").textContent=priceText(last.close);
+    $("#change").textContent=(pct>=0?"+":"")+pct.toFixed(4)+"% · کندل قبلی";
+    $("#change").className=pct>=0?"positive":"down";
+    $("#openVal").textContent=priceText(last.open);$("#highVal").textContent=priceText(last.high);
+    $("#lowVal").textContent=priceText(last.low);$("#closeVal").textContent=priceText(last.close);
+    if(row){row.querySelector("strong").textContent=priceText(last.close);row.querySelector("em").textContent=(pct>=0?"+":"")+pct.toFixed(3)+"%";row.querySelector("em").className=pct>=0?"up":"down";}
+  }
+  async function loadPairData(){
+    const pair=activePair,side=currentSide;
+    if(fetchController)fetchController.abort();
+    fetchController=new AbortController();
+    chartData=[];updatePairNumbers();drawChart();drawVolume();drawRsi();
+    setConnection("loading","در حال دریافت کندل‌های M15...");
+    $("#dataSource").textContent="Dukascopy";
+    $("#dataStatus").textContent="در حال اتصال به فید تاریخی";
+    try{
+      const url=API_BASE+"/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&days=7";
+      const response=await fetch(url,{signal:fetchController.signal,cache:"no-store"});
+      const payload=await response.json();
+      if(!response.ok)throw new Error(payload.error||"دریافت داده ناموفق بود.");
+      if(pair!==activePair||side!==currentSide)return;
+      chartData=Array.isArray(payload.candles)?payload.candles:[];
+      if(!chartData.length)throw new Error("منبع داده کندلی برنگرداند.");
+      updatePairNumbers();
+      const latest=chartData[chartData.length-1];
+      const stamp=new Date(latest.timestamp).toISOString().replace("T"," ").slice(0,16);
+      $("#dataSource").textContent="Dukascopy · "+side.toUpperCase();
+      $("#dataStatus").textContent=chartData.length+" کندل · آخرین کندل "+stamp+" UTC";
+      $("#lastCandleTime").textContent="آخرین کندل: "+stamp+" UTC";
+      $("#chartTooltip").textContent="تاریخی · M15 · "+side.toUpperCase()+" · UTC";
+      setConnection("ok","اتصال برقرار · داده تاریخی");
+      drawChart();drawVolume();drawRsi();
+    }catch(error){
+      if(error.name==="AbortError")return;
+      chartData=[];updatePairNumbers();drawChart();drawVolume();drawRsi();
+      $("#dataSource").textContent="Dukascopy";$("#dataStatus").textContent="داده دریافت نشد";
+      $("#lastCandleTime").textContent="آخرین کندل: —";$("#chartTooltip").textContent="داده‌ای در دسترس نیست";
+      setConnection("error",location.hostname.endsWith("github.io")?"سرور محلی خاموش است":"خطا در دریافت داده");
+      notify(location.hostname.endsWith("github.io")?"برای دریافت داده واقعی، سرور محلی برنامه را اجرا کن.":"دریافت داده ناموفق بود: "+String(error.message||error).slice(0,90));
+    }
+  }
+  function selectPair(pair){
+    if(!pairs[pair])return;
+    activePair=pair;$("#activePair").textContent=pair;$("#chartPair").textContent=pair;
+    $("#priceSide").value=currentSide;
+    $$(".pair-row").forEach(row=>row.classList.toggle("selected",row.dataset.pair===pair));
+    loadPairData();
   }
   $$(".pair-row").forEach(row => row.addEventListener("click", () => selectPair(row.dataset.pair)));
   $("#searchPairs").addEventListener("input", e => {
     const q = e.target.value.trim().toLowerCase();
     $$(".pair-row").forEach(row => row.hidden = !row.textContent.toLowerCase().includes(q));
   });
-  $("#timeframes").addEventListener("click", e => {
-    const btn = e.target.closest("button[data-frame]");
-    if (!btn) return;
-    activeFrame = btn.dataset.frame;
-    $$("#timeframes button").forEach(b => b.classList.toggle("active", b === btn));
-    $("#chartFrame").textContent = frameNames[activeFrame];
-    drawChart();
+  $("#timeframes").addEventListener("click",e=>{
+    const btn=e.target.closest("button[data-frame]");
+    if(!btn||btn.disabled||btn.dataset.frame!=="15m")return;
+    activeFrame="15m";$$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
+    $("#chartFrame").textContent="۱۵ دقیقه";drawChart();
   });
+  $("#priceSide").addEventListener("change",e=>{currentSide=e.target.value==="ask"?"ask":"bid";loadPairData();});
   $$(".tool").forEach(btn => btn.addEventListener("click", () => {
     activeTool = btn.dataset.tool;
     $$(".tool").forEach(b => b.classList.toggle("active", b === btn));
@@ -189,79 +240,51 @@
   document.documentElement.style.setProperty("--chart-image-opacity", Number($("#imageOpacity").value)/100);
   getSavedChartImage().then(applyChartImage).catch(() => {});
 
-  function drawChart() {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const w = rect.width, h = rect.height;
-    ctx.clearRect(0, 0, w, h);
-    const left = 12, right = 66, top = 18, bottom = 28;
-    const cw = w - left - right, ch = h - top - bottom;
-    const base = Number(pairs[activePair].price);
-    const scale = activePair.includes("JPY") ? 0.075 : (base < 1 ? 0.00055 : 0.00075);
-    const count = Math.max(35, Math.floor(cw / 10));
-    let seed = activePair.split("").reduce((a,c) => a + c.charCodeAt(0), activeFrame.length * 41);
-    const rand = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-    const values = [];
-    let value = base - scale * 3.2;
-    for (let i=0;i<count;i++) {
-      const drift = (rand() - .47) * scale * .72;
-      const open = value;
-      const close = open + drift;
-      const high = Math.max(open,close) + rand()*scale*.28;
-      const low = Math.min(open,close) - rand()*scale*.28;
-      values.push({open,close,high,low});
-      value = close;
-    }
-    const min = Math.min(...values.map(v=>v.low)) - scale*.3;
-    const max = Math.max(...values.map(v=>v.high)) + scale*.3;
-    const y = v => top + (max-v)/(max-min)*ch;
-    const xStep = cw/count, bodyW = Math.max(3,Math.min(8,xStep*.58));
-    ctx.font = '10px Vazirmatn, sans-serif';
-    ctx.textAlign = 'left';
-    for (let i=0;i<=5;i++) {
-      const gy = top + ch*i/5;
-      ctx.strokeStyle = "rgba(151,174,211,.10)";
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(left,gy); ctx.lineTo(w-right+4,gy); ctx.stroke();
-      ctx.fillStyle = "#75849d";
-      const val = max-(max-min)*i/5;
-      ctx.fillText(val.toFixed(activePair.includes("JPY")?3:5),w-right+10,gy+3);
-    }
-    for (let i=0;i<=6;i++) {
-      const gx = left + cw*i/6;
-      ctx.strokeStyle = "rgba(151,174,211,.075)";
-      ctx.beginPath(); ctx.moveTo(gx,top); ctx.lineTo(gx,top+ch); ctx.stroke();
-      ctx.fillStyle="#75849d";
-      const labels=["09:00","10:30","12:00","13:30","15:00","16:30","18:00"];
-      ctx.fillText(labels[i],gx-16,h-8);
-    }
-    values.forEach((v,i)=>{
-      const cx=left+i*xStep+xStep/2, up=v.close>=v.open, color=up?"#2bd4a0":"#ff7189";
-      ctx.strokeStyle=color;ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(cx,y(v.high));ctx.lineTo(cx,y(v.low));ctx.stroke();
-      const yo=y(Math.max(v.open,v.close)), bh=Math.max(1.5,Math.abs(y(v.open)-y(v.close)));
-      ctx.fillStyle=color;ctx.fillRect(cx-bodyW/2,yo,bodyW,bh);
-    });
-    const last=values[values.length-1].close, lastY=y(last);
-    // Keep the last-price label, but remove the horizontal dashed price line.
-    ctx.fillStyle="#1b9d7b";ctx.fillRect(w-right+5,lastY-9,58,18);
-    ctx.fillStyle="#f1fff9";ctx.font="10px Vazirmatn";ctx.fillText(last.toFixed(activePair.includes("JPY")?3:5),w-right+8,lastY+4);
-    if (activeTool === "crosshair") {
-      const mx=left+cw*.62,my=top+ch*.43;
-      ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(188,201,255,.7)";
-      ctx.beginPath();ctx.moveTo(mx,top);ctx.lineTo(mx,top+ch);ctx.moveTo(left,my);ctx.lineTo(w-right+4,my);ctx.stroke();ctx.setLineDash([]);
-    }
+  function drawChart(){
+    const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    canvas.width=Math.round(rect.width*dpr);canvas.height=Math.round(rect.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+    const w=rect.width,h=rect.height;ctx.clearRect(0,0,w,h);
+    const left=12,right=70,top=18,bottom=28,cw=w-left-right,ch=h-top-bottom;
+    if(!chartData.length){ctx.fillStyle="rgba(190,203,226,.72)";ctx.font='13px Vazirmatn, sans-serif';ctx.textAlign="center";ctx.fillText("برای نمایش نمودار M15، اتصال داده را برقرار کن",w/2,h/2);return;}
+    const values=chartData.slice(-180),min=Math.min(...values.map(v=>v.low)),max=Math.max(...values.map(v=>v.high));
+    const pad=(max-min||Math.abs(max)*.0001)*.08,lo=min-pad,hi=max+pad,y=v=>top+(hi-v)/(hi-lo)*ch;
+    const xStep=cw/values.length,bodyW=Math.max(2,Math.min(9,xStep*.62));
+    ctx.font='10px Vazirmatn, sans-serif';ctx.textAlign="left";
+    for(let i=0;i<=5;i++){const gy=top+ch*i/5;ctx.strokeStyle="rgba(151,174,211,.12)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,gy);ctx.lineTo(w-right+4,gy);ctx.stroke();ctx.fillStyle="#8998b1";ctx.fillText((hi-(hi-lo)*i/5).toFixed(pairs[activePair].digits),w-right+8,gy+3);}
+    for(let i=0;i<=6;i++){const gx=left+cw*i/6;ctx.strokeStyle="rgba(151,174,211,.07)";ctx.beginPath();ctx.moveTo(gx,top);ctx.lineTo(gx,top+ch);ctx.stroke();const index=Math.min(values.length-1,Math.round((values.length-1)*i/6));ctx.fillStyle="#8998b1";ctx.fillText(new Date(values[index].timestamp).toISOString().slice(11,16),gx-14,h-8);}
+    values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2,up=v.close>=v.open,color=up?"#43e0b0":"#ff8298";ctx.strokeStyle=color;ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(cx,y(v.high));ctx.lineTo(cx,y(v.low));ctx.stroke();const yo=y(Math.max(v.open,v.close)),bh=Math.max(1.3,Math.abs(y(v.open)-y(v.close)));ctx.fillStyle=color;ctx.fillRect(cx-bodyW/2,yo,bodyW,bh);});
+    const last=values[values.length-1].close,lastY=y(last);ctx.fillStyle="#1b9d7b";ctx.fillRect(w-right+5,lastY-9,60,18);ctx.fillStyle="#f1fff9";ctx.font="10px Vazirmatn";ctx.fillText(last.toFixed(pairs[activePair].digits),w-right+8,lastY+4);
+    if(activeTool==="crosshair"){const mx=left+cw*.62,my=top+ch*.43;ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(188,201,255,.7)";ctx.beginPath();ctx.moveTo(mx,top);ctx.lineTo(mx,top+ch);ctx.moveTo(left,my);ctx.lineTo(w-right+4,my);ctx.stroke();ctx.setLineDash([]);}
   }
-  function drawVolume() {
-    const holder=$("#volumeBars");
-    for(let i=0;i<34;i++){const bar=document.createElement("i");bar.style.height=(15+((i*17+13)%27))+"px";holder.appendChild(bar);}
+  function drawVolume(){
+    const holder=$("#volumeBars");if(!holder)return;holder.innerHTML="";
+    const data=chartData.slice(-34),vols=data.map(v=>Number(v.volume)).filter(Number.isFinite),max=vols.length?Math.max(...vols):0;
+    data.forEach(v=>{const bar=document.createElement("i"),volume=Number(v.volume);bar.style.height=max>0&&Number.isFinite(volume)?Math.max(3,(volume/max)*42)+"px":"3px";bar.title=Number.isFinite(volume)?volume.toFixed(3)+" million":"حجم در دسترس نیست";holder.appendChild(bar);});
+    $("#volumeCaption").textContent=vols.length?"Dukascopy · میلیون":"حجم در دسترس نیست";
+  }
+  function calculateRsi(values,period=14){
+    if(values.length<=period)return[];let gains=0,losses=0;
+    for(let i=1;i<=period;i++){const d=values[i].close-values[i-1].close;if(d>0)gains+=d;else losses-=d;}
+    let avgGain=gains/period,avgLoss=losses/period;const out=Array(period).fill(null);
+    out.push(avgLoss===0?100:100-(100/(1+avgGain/avgLoss)));
+    for(let i=period+1;i<values.length;i++){const d=values[i].close-values[i-1].close;avgGain=(avgGain*(period-1)+Math.max(d,0))/period;avgLoss=(avgLoss*(period-1)+Math.max(-d,0))/period;out.push(avgLoss===0?100:100-(100/(1+avgGain/avgLoss)));}
+    return out;
+  }
+  function drawRsi(){
+    const el=$("#rsiCanvas"),label=$("#rsiValue");if(!el)return;const rect=el.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+    el.width=Math.max(1,Math.round(rect.width*dpr));el.height=Math.max(1,Math.round(rect.height*dpr));
+    const c=el.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,rect.width,rect.height);
+    const values=calculateRsi(chartData.slice(-180)),valid=values.filter(Number.isFinite);
+    if(!valid.length){label.textContent="—";return;}label.textContent=valid[valid.length-1].toFixed(2);
+    c.strokeStyle="rgba(145,165,255,.85)";c.lineWidth=1.5;c.beginPath();let started=false;
+    values.forEach((v,i)=>{if(!Number.isFinite(v))return;const x=(i/(values.length-1))*rect.width,y=4+((100-v)/100)*(rect.height-8);if(!started){c.moveTo(x,y);started=true;}else c.lineTo(x,y);});c.stroke();
+    [30,70].forEach(level=>{const y=4+((100-level)/100)*(rect.height-8);c.strokeStyle="rgba(151,174,211,.18)";c.setLineDash([3,3]);c.beginPath();c.moveTo(0,y);c.lineTo(rect.width,y);c.stroke();c.setLineDash([]);});
   }
   drawVolume();
-  if ("ResizeObserver" in window) new ResizeObserver(drawChart).observe(canvas.parentElement);
+  drawRsi();
+  if ("ResizeObserver" in window) new ResizeObserver(() => { drawChart(); drawRsi(); }).observe(canvas.parentElement);
   else window.addEventListener("resize",drawChart);
   window.addEventListener("load",drawChart);
-  setTimeout(drawChart,100);
+  setTimeout(() => { drawChart(); drawRsi(); selectPair(activePair); },100);
 })();
