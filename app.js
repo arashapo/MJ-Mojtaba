@@ -85,17 +85,18 @@
     if(activeSource==="candl"){showCandlData(activePair);return;}
     const pair=activePair,side=currentSide;
     if(fetchController)fetchController.abort();
-    fetchController=new AbortController();
+    const requestController=new AbortController();
+    fetchController=requestController;
     chartData=[];updatePairNumbers();drawChart();drawVolume();drawRsi();
     setConnection("loading","در حال دریافت کندل‌های M15...");
     $("#dataSource").textContent="Dukascopy";
     $("#dataStatus").textContent="در حال اتصال به فید تاریخی";
     try{
       const url=API_BASE+"/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&days=7";
-      const response=await fetch(url,{signal:fetchController.signal,cache:"no-store"});
+      const response=await fetch(url,{signal:requestController.signal,cache:"no-store"});
       const payload=await response.json();
       if(!response.ok)throw new Error(payload.error||"دریافت داده ناموفق بود.");
-      if(pair!==activePair||side!==currentSide||activeSource!=="dukascopy")return;
+      if(fetchController!==requestController||pair!==activePair||side!==currentSide||activeSource!=="dukascopy")return;
       chartData=Array.isArray(payload.candles)?payload.candles:[];
       if(!chartData.length)throw new Error("منبع داده کندلی برنگرداند.");
       updatePairNumbers();
@@ -108,7 +109,7 @@
       setConnection("ok","اتصال برقرار · داده تاریخی");
       drawChart();drawVolume();drawRsi();
     }catch(error){
-      if(error.name==="AbortError")return;
+      if(error.name==="AbortError"||fetchController!==requestController||pair!==activePair||side!==currentSide||activeSource!=="dukascopy")return;
       chartData=[];updatePairNumbers();drawChart();drawVolume();drawRsi();
       $("#dataSource").textContent="Dukascopy";$("#dataStatus").textContent="داده دریافت نشد";
       $("#lastCandleTime").textContent="آخرین کندل: —";$("#chartTooltip").textContent="داده‌ای در دسترس نیست";
@@ -426,7 +427,7 @@
     const holder=$("#volumeBars");if(!holder)return;holder.innerHTML="";
     const data=chartData.slice(-34),vols=data.map(v=>v.volume).filter(v=>typeof v==="number"&&Number.isFinite(v)),max=vols.length?Math.max(...vols):0;
     data.forEach(v=>{const bar=document.createElement("i"),volume=v.volume;bar.style.height=max>0&&typeof volume==="number"&&Number.isFinite(volume)?Math.max(3,(volume/max)*42)+"px":"3px";bar.title=typeof volume==="number"&&Number.isFinite(volume)?volume.toFixed(3)+" million":"حجم در دسترس نیست";holder.appendChild(bar);});
-    $("#volumeCaption").textContent=vols.length?"Dukascopy · میلیون":"حجم در دسترس نیست";
+    $("#volumeCaption").textContent=vols.length?(activeSource==="candl"?"Candl Replay · حجم CSV":"Dukascopy · میلیون"):"حجم در دسترس نیست";
   }
   function calculateRsi(values,period=14){
     if(values.length<=period)return[];let gains=0,losses=0;
