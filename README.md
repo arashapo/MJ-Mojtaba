@@ -1,47 +1,53 @@
 # MJ-Mojtaba
 
-A dark, glassmorphism-style forex charting workspace inspired by professional trading terminals.
+A lightweight, Persian-first historical market chart workspace. The current build is intentionally a **chart and data viewer**: it does not place orders or provide trade signals.
 
-## Project direction
+## Current features
 
-- Dark, professional interface with translucent glass panels
-- Central chart workspace
-- Collapsible drawing toolbar
-- Watchlist panel for currency pairs
-- Top toolbar for symbol and timeframe selection
-- Lightweight web-first implementation
+- Dark glass-style responsive interface
+- Historical 15-minute (M15) candlestick chart
+- Seven major currency pairs: EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD and NZD/USD
+- Bid / Ask selection
+- Data-source label, connection status and UTC timestamp
+- Volume display when the source provides volume
+- RSI (14), calculated from the candles currently loaded
+- Drawing tools: crosshair, trend line, horizontal line, ray, rectangle, Fibonacci levels, measure and erase
+- Drawing persistence per pair in the current browser profile
+- Custom colors for app, panels, chart, tools, watchlist, accent and text
+- Optional chart background image, opacity control and local persistence
+- Collapsible tool and watchlist panels
+- Full-screen chart and responsive layout
 
-## Development plan
+## Data source
 
-1. Build the responsive interface using sample data.
-2. Add chart interactions and drawing tools.
-3. Add currency-pair watchlists and timeframe controls.
-4. Integrate reliable market data sources after the UI is established.
+The current automatic source is the historical Dukascopy feed through `dukascopy-node`. The app requests seven days of M15 data and supports Bid and Ask. The API reports the source and UTC range; the interface does not silently substitute demo prices or another provider.
 
-## Status
+Candl Replay currently publishes historical candle downloads as CSV. Its published documentation describes the CSV fields, supported markets and timeframes, but this repository does not yet include a verified automated Candl Replay downloader. Therefore the app must not label Candl Replay as connected.
 
-Initial repository setup.
-
-
-## M15 historical data mode
-
-The app runs as a lightweight local Node.js service and requests historical 15-minute candles from the public Dukascopy feed through `dukascopy-node`.
-
-### Run on Windows
+## Run on Windows 11
 
 1. Install Node.js 20 or newer.
-2. Open PowerShell in the project folder.
-3. Run:
+2. Download or clone this repository.
+3. Open PowerShell in the project folder.
+4. Run:
 
 ```powershell
 npm install
 npm start
 ```
 
-4. Open `http://127.0.0.1:8787`.
+5. Open **http://127.0.0.1:8787**.
 
-The chart is fixed to M15 for this version. Choose a currency pair and Bid or Ask. The source and UTC timestamp of the latest returned candle are shown on the chart. The service requests a seven-day historical window, keeps a short in-memory cache, and uses the library's local disk cache. It does not silently switch data sources.
+The local Node.js service must remain open while using the app. GitHub Pages can preview the static interface, but it cannot run the local data service.
 
-**Important:** GitHub Pages is a static host and cannot run the Node.js data service. For actual data, use the local address above. If you open the GitHub Pages preview without the local service, the app will clearly show that the data service is offline rather than displaying sample prices.
+## Checks
 
-This version is a historical data viewer; it does not provide trading signals or place orders.
+```powershell
+npm test
+```
+
+This runs JavaScript syntax checks. The live data request still depends on network access to the public data source.
+
+## Windows EXE direction
+
+The browser interface and local data service are kept separate so the same app can later be packaged as a lightweight Windows desktop executable. An EXE has not been built in this version.
