@@ -172,3 +172,7 @@ body{background:radial-gradient(ellipse 55% 38% at 12% 8%,color-mix(in srgb,var(
 #fullscreenButton{cursor:pointer}
 .chart-card:fullscreen{width:100vw;height:100vh;overflow:auto;border-radius:0;padding:16px;background:#080d18}
 .chart-card:fullscreen .chart-wrap{min-height:65vh}
+
+/* Provider and source-specific market selector */
+.chart-actions{flex-wrap:wrap}.source-site-link{color:#aebaff;font-size:9px;text-decoration:none;border:1px solid rgba(130,151,255,.22);padding:6px 8px;border-radius:8px}.source-site-link:hover{text-decoration:underline}.chart-actions [hidden]{display:none!important}.side-select:disabled{opacity:.45;cursor:not-allowed}.watchlist-heading small{max-width:180px}
+@media(max-width:760px){.chart-actions{gap:5px}.source-site-link{padding:5px 6px}}
