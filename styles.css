@@ -115,3 +115,38 @@ body{
   .draw-tools,.watchlist{border-radius:17px}
   .workspace{gap:11px}
 }
+
+
+/* User-customizable appearance */
+:root{--app-bg:#070b14;--panel-bg:#17243b;--tools-bg:#18253c;--watch-bg:#18253c;--chart-bg:#0b1424;--user-text:#e8edf8;--chart-image:none;--chart-image-opacity:.28}
+body{background:radial-gradient(ellipse 55% 38% at 12% 8%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 70%),var(--app-bg);color:var(--user-text)}
+.glass{background:linear-gradient(145deg,color-mix(in srgb,var(--panel-bg) 88%,transparent),color-mix(in srgb,var(--panel-bg) 72%,#050914));}
+.draw-tools{background:linear-gradient(180deg,color-mix(in srgb,var(--tools-bg) 90%,transparent),color-mix(in srgb,var(--tools-bg) 78%,#050914))}
+.watchlist{background:linear-gradient(180deg,color-mix(in srgb,var(--watch-bg) 90%,transparent),color-mix(in srgb,var(--watch-bg) 78%,#050914))}
+.chart-card{background:linear-gradient(155deg,color-mix(in srgb,var(--panel-bg) 88%,transparent),color-mix(in srgb,var(--panel-bg) 76%,#050914))}
+.chart-wrap{background-color:var(--chart-bg);background-image:linear-gradient(rgba(7,12,22,.28),rgba(7,12,22,.28)),var(--chart-image);background-position:center;background-size:cover;background-repeat:no-repeat}
+.chart-wrap:before{content:"";position:absolute;inset:0;background:var(--chart-image);background-position:center;background-size:cover;background-repeat:no-repeat;opacity:var(--chart-image-opacity);pointer-events:none;z-index:0}
+.chart-wrap canvas{position:relative;z-index:1}
+.chart-watermark,.chart-tooltip{z-index:2}
+.tool.active,.pair-row.selected{border-color:color-mix(in srgb,var(--accent) 42%,transparent)}
+.timeframes button.active,.subtle-button{color:var(--accent)}
+.settings-backdrop{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,14,.68);backdrop-filter:blur(12px)}
+.settings-backdrop.open{display:flex}
+.settings-modal{width:min(620px,100%);max-height:min(88vh,820px);overflow:auto;border-radius:22px;padding:22px;background:linear-gradient(145deg,rgba(24,37,60,.97),rgba(9,16,29,.98));border:1px solid rgba(170,192,235,.22);box-shadow:0 30px 100px rgba(0,0,0,.5)}
+.settings-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:17px;border-bottom:1px solid var(--line)}
+.settings-kicker{font-size:8px;letter-spacing:2px;color:#9cafff}
+.settings-head h2{font-size:19px;margin:5px 0}
+.settings-head p,.settings-help{font-size:10px;color:var(--muted);margin:0;line-height:1.9}
+.settings-content{display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:18px 0}
+.settings-group h3{font-size:12px;margin:0 0 13px}
+.color-setting{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid rgba(160,180,220,.08);font-size:10px;color:#dce4f5}
+.color-setting input[type=color]{width:40px;height:27px;border:1px solid var(--line);border-radius:7px;background:transparent;padding:2px;cursor:pointer}
+.chart-background-settings{padding-right:18px;border-right:1px solid var(--line)}
+.image-upload-button,.done-settings-button{display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(143,161,255,.32);background:rgba(128,149,255,.15);color:#dce4ff;border-radius:10px;padding:9px 14px;font:10px Vazirmatn;cursor:pointer;margin:15px 0 10px}
+.image-setting-row{display:flex;align-items:center;gap:9px;font-size:10px;margin:12px 0}
+.image-setting-row input{min-width:60px;flex:1;accent-color:#91a5ff}
+.image-setting-row output{color:#b8c4ff;min-width:34px}
+.remove-image-button,.reset-settings-button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:#aebbd0;border-radius:9px;padding:8px 11px;font:10px Vazirmatn;cursor:pointer}
+.settings-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:16px}
+.settings-footer .done-settings-button{margin:0;background:linear-gradient(135deg,#8198ff,#586dc5);color:white}
+@media(max-width:560px){.settings-content{grid-template-columns:1fr}.chart-background-settings{padding-right:0;border-right:0;border-top:1px solid var(--line);padding-top:16px}.settings-modal{padding:17px}.settings-head h2{font-size:17px}}
