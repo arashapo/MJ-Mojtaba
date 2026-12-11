@@ -279,7 +279,7 @@
     values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2,up=v.close>=v.open,color=up?"#43e0b0":"#ff8298";ctx.strokeStyle=color;ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(cx,y(v.high));ctx.lineTo(cx,y(v.low));ctx.stroke();const yo=y(Math.max(v.open,v.close)),bh=Math.max(1.3,Math.abs(y(v.open)-y(v.close)));ctx.fillStyle=color;ctx.fillRect(cx-bodyW/2,yo,bodyW,bh);});
     const plot={left,top,cw,ch,rightEdge:left+cw,bottom:top+ch};
     drawings.forEach(d=>renderDrawing(d,plot,ctx));
-    if(draftPoint){renderDrawing({...draftPoint,x2:pointerPosition?.x??draftPoint.x1,y2:pointerPosition?.y??draftPoint.y1},plot,ctx);}
+    if(draftPoint){const px=pointerPosition?.x??(left+draftPoint.x1*cw),py=pointerPosition?.y??(top+draftPoint.y1*ch);renderDrawing({...draftPoint,x2:Math.min(1,Math.max(0,(px-left)/cw)),y2:Math.min(1,Math.max(0,(py-top)/ch))},plot,ctx);}
     if(activeTool==="crosshair"&&pointerPosition){ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(188,201,255,.75)";ctx.beginPath();ctx.moveTo(pointerPosition.x,top);ctx.lineTo(pointerPosition.x,top+ch);ctx.moveTo(left,pointerPosition.y);ctx.lineTo(left+cw,pointerPosition.y);ctx.stroke();ctx.setLineDash([]);}
     const last=values[values.length-1].close,lastY=y(last);ctx.fillStyle="#1b9d7b";ctx.fillRect(w-right+5,lastY-9,60,18);ctx.fillStyle="#f1fff9";ctx.font="10px Vazirmatn";ctx.fillText(last.toFixed(pairs[activePair].digits),w-right+8,lastY+4);
   }
@@ -332,8 +332,8 @@
   });
   function drawVolume(){
     const holder=$("#volumeBars");if(!holder)return;holder.innerHTML="";
-    const data=chartData.slice(-34),vols=data.map(v=>Number(v.volume)).filter(Number.isFinite),max=vols.length?Math.max(...vols):0;
-    data.forEach(v=>{const bar=document.createElement("i"),volume=Number(v.volume);bar.style.height=max>0&&Number.isFinite(volume)?Math.max(3,(volume/max)*42)+"px":"3px";bar.title=Number.isFinite(volume)?volume.toFixed(3)+" million":"حجم در دسترس نیست";holder.appendChild(bar);});
+    const data=chartData.slice(-34),vols=data.map(v=>v.volume).filter(v=>typeof v==="number"&&Number.isFinite(v)),max=vols.length?Math.max(...vols):0;
+    data.forEach(v=>{const bar=document.createElement("i"),volume=v.volume;bar.style.height=max>0&&typeof volume==="number"&&Number.isFinite(volume)?Math.max(3,(volume/max)*42)+"px":"3px";bar.title=typeof volume==="number"&&Number.isFinite(volume)?volume.toFixed(3)+" million":"حجم در دسترس نیست";holder.appendChild(bar);});
     $("#volumeCaption").textContent=vols.length?"Dukascopy · میلیون":"حجم در دسترس نیست";
   }
   function calculateRsi(values,period=14){
