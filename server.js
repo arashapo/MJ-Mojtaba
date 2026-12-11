@@ -62,12 +62,13 @@ async function candles(url, res) {
       volumeUnits: "millions",
       utcOffset: 0,
       ignoreFlats: false,
-      batchSize: 2,
-      pauseBetweenBatchesMs: 900,
-      requestIntervalMs: 150,
+      batchSize: 1,
+      pauseBetweenBatchesMs: 1200,
+      requestIntervalMs: 300,
       rateLimitRetryCount: 2,
-      retryCount: 1,
-      pauseBetweenRetriesMs: 900,
+      retryCount: 3,
+      pauseBetweenRetriesMs: 1500,
+      wafMode: "auto",
       retryOnEmpty: true,
       failAfterRetryCount: true,
       useCache: true,
@@ -92,7 +93,28 @@ async function candles(url, res) {
     cache.set(key,{savedAt:Date.now(),payload});
     send(res,200,payload);
   } catch (error) {
-    send(res,502,{error:String(error?.message || error).slice(0,500),source:SOURCE});
+    const validationErrors = Array.isArray(error?.validationErrors) ? error.validationErrors : undefined;
+    const message = String(error?.message || (validationErrors
+      ? validationErrors.map(item => item.message).join("; ")
+      : error) || "Unknown Dukascopy error").slice(0, 500);
+    const details = {
+      name: error?.name || "Error",
+      code: error?.code || null,
+      status: error?.status || null,
+      url: error?.url || null,
+      cause: error?.cause?.message || null,
+      ...(validationErrors ? { validationErrors } : {})
+    };
+    console.error("[Dukascopy M15 request failed]", { instrument, side, days, message, ...details });
+    let hint = "جزئیات بیشتر در پنجره PowerShell سرور ثبت شده است.";
+    if (details.status === 403 || details.code === "DUKASCOPY_ACCESS_DENIED") {
+      hint = "Dukascopy دسترسی این درخواست را رد کرده است؛ اتصال شبکه برقرار است اما فید تاریخی اجازه پاسخ نداده است.";
+    } else if (details.status === 429 || details.name === "RateLimitError") {
+      hint = "درخواست‌ها به محدودیت تعداد درخواست رسیده‌اند؛ کمی بعد دوباره امتحان کن.";
+    } else if (/timeout|socket|network|fetch failed|ECONNRESET/i.test(message)) {
+      hint = "ارتباط Node.js با سرور داده ناپایدار یا قطع شده است؛ مسیر شبکه یا پراکسی را بررسی کن.";
+    }
+    send(res,502,{error:message,details,hint,source:SOURCE});
   }
 }
 async function serveStatic(url,res) {
