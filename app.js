@@ -10,6 +10,9 @@
   let toastTimer;
   let chartData = [];
   let currentSide = "bid";
+  let drawings = [];
+  let draftPoint = null;
+  let pointerPosition = null;
   let fetchController = null;
   const API_BASE = "";
 
@@ -88,7 +91,11 @@
   }
   function selectPair(pair){
     if(!pairs[pair])return;
-    activePair=pair;$("#activePair").textContent=pair;$("#chartPair").textContent=pair;
+    try { localStorage.setItem("mj-drawings-" + activePair, JSON.stringify(drawings)); } catch (_) {}
+    activePair=pair;
+    try { drawings = JSON.parse(localStorage.getItem("mj-drawings-" + activePair) || "[]"); } catch (_) { drawings = []; }
+    draftPoint=null;
+    $("#activePair").textContent=pair;$("#chartPair").textContent=pair;
     $("#priceSide").value=currentSide;
     $$(".pair-row").forEach(row=>row.classList.toggle("selected",row.dataset.pair===pair));
     loadPairData();
@@ -107,6 +114,7 @@
   $("#priceSide").addEventListener("change",e=>{currentSide=e.target.value==="ask"?"ask":"bid";loadPairData();});
   $$(".tool").forEach(btn => btn.addEventListener("click", () => {
     activeTool = btn.dataset.tool;
+    draftPoint = null;
     $$(".tool").forEach(b => b.classList.toggle("active", b === btn));
     const names = {cursor:"ابزار انتخاب فعال شد",crosshair:"نشانگر صلیبی انتخاب شد",trend:"ابزار خط روند انتخاب شد",horizontal:"ابزار خط افقی انتخاب شد",ray:"ابزار نیم‌خط انتخاب شد",rectangle:"ابزار مستطیل انتخاب شد",fibonacci:"ابزار فیبوناچی انتخاب شد",measure:"ابزار اندازه‌گیری انتخاب شد",eraser:"پاک‌کن انتخاب شد"};
     notify(names[activeTool] || "ابزار انتخاب شد");
@@ -121,7 +129,17 @@
     $("#collapseWatchlist").textContent = $(".workspace").classList.contains("collapsed-watch") ? "‹" : "›";
     setTimeout(drawChart, 260);
   });
-  $("#indicatorsButton").addEventListener("click", () => notify("اندیکاتورها در نسخه نمایشی قابل مشاهده‌اند؛ تنظیمات بعداً اضافه می‌شود."));
+  $("#indicatorsButton").addEventListener("click", () => {
+    const panels = $(".lower-panels");
+    panels.hidden = !panels.hidden;
+    $("#indicatorsButton").textContent = panels.hidden ? "نمایش اندیکاتورها" : "ƒx اندیکاتورها";
+    setTimeout(() => { drawChart(); drawRsi(); }, 80);
+  });
+  $("#fullscreenButton").addEventListener("click", async () => {
+    const target = $(".chart-card");
+    try { if (!document.fullscreenElement) await target.requestFullscreen(); else await document.exitFullscreen(); }
+    catch (_) { notify("حالت تمام‌صفحه در این مرورگر در دسترس نیست."); }
+  });
   $("#symbolButton").addEventListener("click", () => {
     $("#searchPairs").focus();
     notify("برای تغییر نماد، یکی از جفت‌ارزهای فهرست سمت راست را انتخاب کن.");
@@ -173,6 +191,7 @@
     $("#imageStatus").textContent = "تصویری انتخاب نشده است.";
     $("#imageOpacity").value = 28;
     $("#imageOpacityValue").textContent = "۲۸٪";
+    try { localStorage.setItem("mj-image-opacity", "28"); } catch (_) {}
     notify("تنظیمات ظاهری به حالت پیش‌فرض برگشت.");
   });
   const imageDbPromise = new Promise((resolve, reject) => {
@@ -235,7 +254,11 @@
   $("#imageOpacity").addEventListener("input", e => {
     document.documentElement.style.setProperty("--chart-image-opacity", Number(e.target.value)/100);
     $("#imageOpacityValue").textContent = e.target.value + "٪";
+    try { localStorage.setItem("mj-image-opacity", e.target.value); } catch (_) {}
   });
+  const savedOpacity = Number(localStorage.getItem("mj-image-opacity") || 28);
+  $("#imageOpacity").value = Number.isFinite(savedOpacity) ? Math.min(100, Math.max(5, savedOpacity)) : 28;
+  $("#imageOpacityValue").textContent = $("#imageOpacity").value + "٪";
   applyTheme();
   document.documentElement.style.setProperty("--chart-image-opacity", Number($("#imageOpacity").value)/100);
   getSavedChartImage().then(applyChartImage).catch(() => {});
@@ -254,9 +277,59 @@
     for(let i=0;i<=5;i++){const gy=top+ch*i/5;ctx.strokeStyle="rgba(151,174,211,.12)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,gy);ctx.lineTo(w-right+4,gy);ctx.stroke();ctx.fillStyle="#8998b1";ctx.fillText((hi-(hi-lo)*i/5).toFixed(pairs[activePair].digits),w-right+8,gy+3);}
     for(let i=0;i<=6;i++){const gx=left+cw*i/6;ctx.strokeStyle="rgba(151,174,211,.07)";ctx.beginPath();ctx.moveTo(gx,top);ctx.lineTo(gx,top+ch);ctx.stroke();const index=Math.min(values.length-1,Math.round((values.length-1)*i/6));ctx.fillStyle="#8998b1";ctx.fillText(new Date(values[index].timestamp).toISOString().slice(11,16),gx-14,h-8);}
     values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2,up=v.close>=v.open,color=up?"#43e0b0":"#ff8298";ctx.strokeStyle=color;ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(cx,y(v.high));ctx.lineTo(cx,y(v.low));ctx.stroke();const yo=y(Math.max(v.open,v.close)),bh=Math.max(1.3,Math.abs(y(v.open)-y(v.close)));ctx.fillStyle=color;ctx.fillRect(cx-bodyW/2,yo,bodyW,bh);});
+    const plot={left,top,cw,ch,rightEdge:left+cw,bottom:top+ch};
+    drawings.forEach(d=>renderDrawing(d,plot,ctx));
+    if(draftPoint){renderDrawing({...draftPoint,x2:pointerPosition?.x??draftPoint.x1,y2:pointerPosition?.y??draftPoint.y1},plot,ctx);}
+    if(activeTool==="crosshair"&&pointerPosition){ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(188,201,255,.75)";ctx.beginPath();ctx.moveTo(pointerPosition.x,top);ctx.lineTo(pointerPosition.x,top+ch);ctx.moveTo(left,pointerPosition.y);ctx.lineTo(left+cw,pointerPosition.y);ctx.stroke();ctx.setLineDash([]);}
     const last=values[values.length-1].close,lastY=y(last);ctx.fillStyle="#1b9d7b";ctx.fillRect(w-right+5,lastY-9,60,18);ctx.fillStyle="#f1fff9";ctx.font="10px Vazirmatn";ctx.fillText(last.toFixed(pairs[activePair].digits),w-right+8,lastY+4);
-    if(activeTool==="crosshair"){const mx=left+cw*.62,my=top+ch*.43;ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(188,201,255,.7)";ctx.beginPath();ctx.moveTo(mx,top);ctx.lineTo(mx,top+ch);ctx.moveTo(left,my);ctx.lineTo(w-right+4,my);ctx.stroke();ctx.setLineDash([]);}
   }
+  function renderDrawing(d, plot, target) {
+    const px = x => plot.left + x * plot.cw;
+    const py = y => plot.top + y * plot.ch;
+    const x1=px(d.x1), y1=py(d.y1), x2=px(d.x2 ?? d.x1), y2=py(d.y2 ?? d.y1);
+    target.save(); target.strokeStyle="#f2c879"; target.fillStyle="rgba(242,200,121,.10)";
+    target.lineWidth=1.5; target.setLineDash(d.type==="measure"?[4,3]:[]);
+    target.beginPath();
+    if(d.type==="horizontal"){target.moveTo(plot.left,y1);target.lineTo(plot.rightEdge,y1);}
+    else if(d.type==="trend"||d.type==="ray"||d.type==="measure"){
+      target.moveTo(x1,y1);target.lineTo(d.type==="ray"?plot.rightEdge:x2,d.type==="ray"?(y1+(y2-y1)*(plot.rightEdge-x1)/Math.max(1,x2-x1)):y2);
+      if(d.type==="measure"){const dist=Math.abs(d.y2-d.y1)*100;target.fillText("Δ "+dist.toFixed(1)+"% ",(x1+x2)/2,(y1+y2)/2-7);}
+    } else if(d.type==="rectangle"){target.rect(x1,y1,x2-x1,y2-y1);target.fill();target.stroke();}
+    else if(d.type==="fibonacci"){
+      const levels=[0,.236,.382,.5,.618,1];
+      levels.forEach((level,i)=>{const yy=y1+(y2-y1)*level;target.moveTo(Math.min(x1,x2),yy);target.lineTo(Math.max(x1,x2),yy);target.fillText(["0","23.6","38.2","50","61.8","100"][i]+"%",Math.max(x1,x2)+4,yy-3);});
+    }
+    target.stroke();target.restore();
+  }
+  function chartPoint(event){
+    const r=canvas.getBoundingClientRect(),left=12,right=70,top=18,bottom=28;
+    const cw=Math.max(1,r.width-left-right),ch=Math.max(1,r.height-top-bottom);
+    return {x:Math.min(1,Math.max(0,(event.clientX-r.left-left)/cw)),y:Math.min(1,Math.max(0,(event.clientY-r.top-top)/ch))};
+  }
+  canvas.addEventListener("pointermove",event=>{
+    pointerPosition={x:event.clientX-canvas.getBoundingClientRect().left,y:event.clientY-canvas.getBoundingClientRect().top};
+    if(draftPoint){drawChart();return;}
+    if(activeTool==="crosshair")drawChart();
+  });
+  canvas.addEventListener("pointerleave",()=>{pointerPosition=null;if(activeTool==="crosshair")drawChart();});
+  canvas.addEventListener("pointerdown",event=>{
+    if(!chartData.length||activeTool==="cursor"||activeTool==="crosshair")return;
+    const p=chartPoint(event);
+    if(activeTool==="eraser"){
+      if(drawings.length){drawings.pop();try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}catch(_){}drawChart();notify("آخرین ترسیم حذف شد.");}
+      return;
+    }
+    if(activeTool==="horizontal"){
+      drawings.push({type:"horizontal",x1:p.x,y1:p.y,x2:p.x,y2:p.y});
+      try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}catch(_){}drawChart();return;
+    }
+    if(!draftPoint){draftPoint={type:activeTool,x1:p.x,y1:p.y,x2:p.x,y2:p.y};notify("نقطه دوم را روی نمودار انتخاب کن.");}
+    else{
+      drawings.push({...draftPoint,x2:p.x,y2:p.y});draftPoint=null;
+      try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}catch(_){}
+      drawChart();notify("ترسیم روی نمودار ذخیره شد.");
+    }
+  });
   function drawVolume(){
     const holder=$("#volumeBars");if(!holder)return;holder.innerHTML="";
     const data=chartData.slice(-34),vols=data.map(v=>Number(v.volume)).filter(Number.isFinite),max=vols.length?Math.max(...vols):0;
