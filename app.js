@@ -246,7 +246,7 @@
       ctx.fillStyle=color;ctx.fillRect(cx-bodyW/2,yo,bodyW,bh);
     });
     const last=values[values.length-1].close, lastY=y(last);
-    ctx.setLineDash([4,4]);ctx.strokeStyle="rgba(43,212,160,.55)";ctx.beginPath();ctx.moveTo(left,lastY);ctx.lineTo(w-right+4,lastY);ctx.stroke();ctx.setLineDash([]);
+    // Keep the last-price label, but remove the horizontal dashed price line.
     ctx.fillStyle="#1b9d7b";ctx.fillRect(w-right+5,lastY-9,58,18);
     ctx.fillStyle="#f1fff9";ctx.font="10px Vazirmatn";ctx.fillText(last.toFixed(activePair.includes("JPY")?3:5),w-right+8,lastY+4);
     if (activeTool === "crosshair") {
