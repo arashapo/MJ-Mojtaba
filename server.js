@@ -38,7 +38,8 @@ function normalizeCandle(row) {
 async function candles(url, res) {
   const instrument = (url.searchParams.get("pair") || "eurusd").toLowerCase();
   const side = (url.searchParams.get("side") || "bid").toLowerCase();
-  const days = Math.min(14, Math.max(1, Number(url.searchParams.get("days") || 7)));
+  const requestedDays = Number(url.searchParams.get("days") || 7);
+  const days = Number.isFinite(requestedDays) ? Math.min(14, Math.max(1, Math.floor(requestedDays))) : 7;
   if (!instruments[instrument]) return send(res,400,{error:"جفت‌ارز پشتیبانی نمی‌شود.",source:SOURCE});
   if (!["bid","ask"].includes(side)) return send(res,400,{error:"نوع قیمت باید Bid یا Ask باشد.",source:SOURCE});
 
