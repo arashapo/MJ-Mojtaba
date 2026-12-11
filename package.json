@@ -1,0 +1,16 @@
+{
+  "name": "mj-mojtaba",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Lightweight M15 historical forex chart viewer",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dukascopy-node": "1.52.0"
+  }
+}
