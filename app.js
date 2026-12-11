@@ -10,6 +10,8 @@
   let toastTimer;
   let chartData = [];
   let currentSide = "bid";
+  let activeSource = localStorage.getItem("mj-data-source") === "candl" ? "candl" : "dukascopy";
+  const candlCsvByPair = new Map();
   let drawings = [];
   let draftPoint = null;
   let pointerPosition = null;
@@ -23,7 +25,12 @@
     "USD/CHF": {label:"دلار / فرانک",symbol:"₣",instrument:"usdchf",digits:5},
     "AUD/USD": {label:"دلار استرالیا",symbol:"A",instrument:"audusd",digits:5},
     "USD/CAD": {label:"دلار کانادا",symbol:"C",instrument:"usdcad",digits:5},
-    "NZD/USD": {label:"دلار نیوزیلند",symbol:"N",instrument:"nzdusd",digits:5}
+    "NZD/USD": {label:"دلار نیوزیلند",symbol:"N",instrument:"nzdusd",digits:5},
+    "GBP/JPY": {label:"پوند / ین",symbol:"£¥",instrument:"gbpjpy",digits:3}
+  };
+  const sourcePairs = {
+    dukascopy: ["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD"],
+    candl: ["EUR/USD","GBP/USD","USD/JPY","GBP/JPY","AUD/USD"]
   };
   const frameNames = {"1m":"۱ دقیقه","5m":"۵ دقیقه","15m":"۱۵ دقیقه","30m":"۳۰ دقیقه","1H":"۱ ساعت","4H":"۴ ساعت","1D":"روزانه","1W":"هفتگی"};
   function notify(message) {
@@ -55,7 +62,27 @@
     $("#lowVal").textContent=priceText(last.low);$("#closeVal").textContent=priceText(last.close);
     if(row){row.querySelector("strong").textContent=priceText(last.close);row.querySelector("em").textContent=(pct>=0?"+":"")+pct.toFixed(3)+"%";row.querySelector("em").className=pct>=0?"up":"down";}
   }
+  function showCandlData(pair){
+    const candles=candlCsvByPair.get(pair)||[];
+    chartData=candles;
+    updatePairNumbers();drawChart();drawVolume();drawRsi();
+    $("#dataSource").textContent="Candl Replay · CSV";
+    if(!candles.length){
+      $("#dataStatus").textContent="فایل CSV این جفت‌ارز را بارگذاری کن";
+      $("#lastCandleTime").textContent="آخرین کندل: —";
+      $("#chartTooltip").textContent="ابتدا CSV مربوط به "+pair+" را از Candl وارد کن";
+      setConnection("loading","در انتظار فایل CSV");
+      return;
+    }
+    const latest=candles[candles.length-1];
+    const stamp=new Date(latest.timestamp).toISOString().replace("T"," ").slice(0,16);
+    $("#dataStatus").textContent=candles.length+" کندل · آخرین کندل "+stamp+" UTC";
+    $("#lastCandleTime").textContent="آخرین کندل: "+stamp+" UTC";
+    $("#chartTooltip").textContent="Candl Replay · CSV · M15 · UTC";
+    setConnection("ok","فایل تاریخی بارگذاری شد");
+  }
   async function loadPairData(){
+    if(activeSource==="candl"){showCandlData(activePair);return;}
     const pair=activePair,side=currentSide;
     if(fetchController)fetchController.abort();
     fetchController=new AbortController();
@@ -68,7 +95,7 @@
       const response=await fetch(url,{signal:fetchController.signal,cache:"no-store"});
       const payload=await response.json();
       if(!response.ok)throw new Error(payload.error||"دریافت داده ناموفق بود.");
-      if(pair!==activePair||side!==currentSide)return;
+      if(pair!==activePair||side!==currentSide||activeSource!=="dukascopy")return;
       chartData=Array.isArray(payload.candles)?payload.candles:[];
       if(!chartData.length)throw new Error("منبع داده کندلی برنگرداند.");
       updatePairNumbers();
@@ -89,8 +116,73 @@
       notify(location.hostname.endsWith("github.io")?"برای دریافت داده واقعی، سرور محلی برنامه را اجرا کن.":"دریافت داده ناموفق بود: "+String(error.message||error).slice(0,90));
     }
   }
+  function renderSourcePairs(){
+    const list=$("#pairList");
+    list.innerHTML="";
+    sourcePairs[activeSource].forEach(pair=>{
+      const meta=pairs[pair],button=document.createElement("button");
+      button.type="button";button.className="pair-row"+(pair===activePair?" selected":"");button.dataset.pair=pair;
+      const name=document.createElement("span");name.className="pair-name";
+      const icon=document.createElement("i");icon.className="coin";icon.textContent=meta.symbol;
+      const labels=document.createElement("span"),bold=document.createElement("b"),small=document.createElement("small");
+      bold.textContent=pair;small.textContent=meta.label;labels.append(bold,small);name.append(icon,labels);
+      const price=document.createElement("strong");price.textContent="—";
+      const change=document.createElement("em");change.className="muted";change.textContent="—";
+      button.append(name,price,change);button.addEventListener("click",()=>selectPair(pair));list.append(button);
+    });
+    $("#searchPairs").value="";
+    $("#searchPairs").placeholder="جستجو در "+sourcePairs[activeSource].length+" جفت‌ارز...";
+    $("#watchlistSource").textContent=activeSource==="candl"?"Candl Replay":"Dukascopy";
+    $("#candlImportButton").hidden=activeSource!=="candl";
+    $("#candlSiteLink").hidden=activeSource!=="candl";
+    $("#priceSide").disabled=activeSource==="candl";
+  }
+  function parseCandlCsv(text){
+    const lines=text.replace(/^\\uFEFF/,"").trim().split(/\\r?\\n/);
+    if(lines.length<2)throw new Error("فایل CSV خالی یا ناقص است.");
+    const headers=lines.shift().split(",").map(v=>v.trim().replace(/^["']|["']$/g,"").toLowerCase());
+    const idx={time:headers.findIndex(v=>["time","timestamp","date","datetime"].includes(v)),open:headers.indexOf("open"),high:headers.indexOf("high"),low:headers.indexOf("low"),close:headers.indexOf("close")};
+    if(Object.values(idx).some(v=>v<0))throw new Error("ستون‌های time, open, high, low, close در CSV پیدا نشد.");
+    const rows=[];
+    for(const line of lines){
+      if(!line.trim())continue;
+      const cells=line.split(",").map(v=>v.trim().replace(/^["']|["']$/g,""));
+      let rawTime=cells[idx.time],timestamp=Number(rawTime);
+      if(!Number.isFinite(timestamp)||timestamp<100000000000){
+        const iso=rawTime.includes("T")?rawTime.replace(/Z?$/,"Z"):rawTime.replace(" ","T")+"Z";
+        timestamp=Date.parse(iso);
+      }
+      const candle={timestamp,open:Number(cells[idx.open]),high:Number(cells[idx.high]),low:Number(cells[idx.low]),close:Number(cells[idx.close]),volume:null};
+      if(Number.isFinite(candle.timestamp)&&[candle.open,candle.high,candle.low,candle.close].every(Number.isFinite))rows.push(candle);
+    }
+    rows.sort((a,b)=>a.timestamp-b.timestamp);
+    if(!rows.length)throw new Error("هیچ کندل معتبر در CSV پیدا نشد.");
+    return rows;
+  }
+  $("#dataProvider").value=activeSource;
+  renderSourcePairs();
+  $("#dataProvider").addEventListener("change",event=>{
+    activeSource=event.target.value==="candl"?"candl":"dukascopy";
+    try{localStorage.setItem("mj-data-source",activeSource);}catch(_){}
+    if(!sourcePairs[activeSource].includes(activePair))activePair=sourcePairs[activeSource][0];
+    $("#activePair").textContent=activePair;$("#chartPair").textContent=activePair;
+    renderSourcePairs();selectPair(activePair);
+    notify(activeSource==="candl"?"جفت‌ارزهای Candl نمایش داده شد؛ برای نمودار CSV را وارد کن.":"جفت‌ارزهای Dukascopy نمایش داده شد.");
+  });
+  $("#candlImportButton").addEventListener("click",()=>$("#candlCsvFile").click());
+  $("#candlCsvFile").addEventListener("change",async event=>{
+    const file=event.target.files?.[0];if(!file)return;
+    try{
+      if(file.size>25*1024*1024)throw new Error("حجم فایل باید کمتر از ۲۵ مگابایت باشد.");
+      const rows=parseCandlCsv(await file.text());
+      candlCsvByPair.set(activePair,rows);
+      showCandlData(activePair);
+      notify(rows.length+" کندل برای "+activePair+" بارگذاری شد.");
+    }catch(error){notify("خطا در CSV: "+error.message);}
+    event.target.value="";
+  });
   function selectPair(pair){
-    if(!pairs[pair])return;
+    if(!pairs[pair]||!sourcePairs[activeSource].includes(pair))return;
     try { localStorage.setItem("mj-drawings-" + activePair, JSON.stringify(drawings)); } catch (_) {}
     activePair=pair;
     try { drawings = JSON.parse(localStorage.getItem("mj-drawings-" + activePair) || "[]"); } catch (_) { drawings = []; }
@@ -100,10 +192,10 @@
     $$(".pair-row").forEach(row=>row.classList.toggle("selected",row.dataset.pair===pair));
     loadPairData();
   }
-  $$(".pair-row").forEach(row => row.addEventListener("click", () => selectPair(row.dataset.pair)));
+  $(".pair-row").forEach(row => row.addEventListener("click", () => selectPair(row.dataset.pair)));
   $("#searchPairs").addEventListener("input", e => {
     const q = e.target.value.trim().toLowerCase();
-    $$(".pair-row").forEach(row => row.hidden = !row.textContent.toLowerCase().includes(q));
+    $(".pair-row").forEach(row => row.hidden = !row.textContent.toLowerCase().includes(q));
   });
   $("#timeframes").addEventListener("click",e=>{
     const btn=e.target.closest("button[data-frame]");
