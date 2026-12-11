@@ -11,7 +11,7 @@
   let chartData = [];
   let currentSide = "bid";
   let fetchController = null;
-  const API_BASE = location.hostname.endsWith("github.io") ? "http://127.0.0.1:8787" : "";
+  const API_BASE = "";
 
   const pairs = {
     "EUR/USD": {label:"یورو / دلار",symbol:"€",instrument:"eurusd",digits:5},
