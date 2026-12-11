@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d18">
+  <title>MJ Mojtaba — Forex Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-mark">MJ<span>•</span></div>
+        <div><strong>MJ MOJTABA</strong><small>TRADING WORKSPACE</small></div>
+      </div>
+      <div class="market-select">
+        <button class="symbol-button" id="symbolButton"><span class="pair-icon">€</span><span><b id="activePair">EUR/USD</b><small>Euro / US Dollar</small></span><span class="chevron">⌄</span></button>
+      </div>
+      <div class="toolbar-divider"></div>
+      <div class="timeframes" id="timeframes">
+        <button data-frame="1m">1m</button><button data-frame="5m">5m</button><button data-frame="15m" class="active">15m</button><button data-frame="30m">30m</button><button data-frame="1H">1H</button><button data-frame="4H">4H</button><button data-frame="1D">1D</button><button data-frame="1W">1W</button>
+      </div>
+      <div class="top-actions">
+        <span class="market-status"><i></i> بازار نمایشی</span>
+        <button class="icon-button" title="تنظیمات">⚙</button>
+        <div class="avatar">M</div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="draw-tools glass" id="drawTools">
+        <div class="panel-heading"><span>ابزارها</span><button class="tiny-button" id="collapseTools" title="جمع کردن">‹</button></div>
+        <button class="tool active" data-tool="cursor" title="انتخاب"><span>↖</span><small>انتخاب</small></button>
+        <button class="tool" data-tool="crosshair" title="صلیبی"><span>⌖</span><small>صلیبی</small></button>
+        <div class="tool-separator"></div>
+        <button class="tool" data-tool="trend" title="خط روند"><span>／</span><small>خط روند</small></button>
+        <button class="tool" data-tool="horizontal" title="خط افقی"><span>―</span><small>خط افقی</small></button>
+        <button class="tool" data-tool="ray" title="نیم‌خط"><span>⟋</span><small>نیم‌خط</small></button>
+        <button class="tool" data-tool="rectangle" title="مستطیل"><span>▱</span><small>مستطیل</small></button>
+        <button class="tool" data-tool="fibonacci" title="فیبوناچی"><span>⌁</span><small>فیبوناچی</small></button>
+        <div class="tool-separator"></div>
+        <button class="tool" data-tool="measure" title="اندازه‌گیری"><span>↔</span><small>اندازه‌گیری</small></button>
+        <button class="tool" data-tool="eraser" title="پاک‌کن"><span>⌫</span><small>پاک‌کن</small></button>
+        <div class="tools-footer"><span class="kbd">⌘ K</span><small>میانبرها</small></div>
+      </aside>
+
+      <section class="chart-column">
+        <div class="chart-card glass">
+          <div class="chart-header">
+            <div class="instrument">
+              <div class="instrument-icon">€</div>
+              <div><h1 id="chartPair">EUR/USD <span class="live-dot"></span></h1><p>بازار ارز <span>·</span> <span id="chartFrame">۱۵ دقیقه</span></p></div>
+            </div>
+            <div class="chart-price"><strong id="price">1.08426</strong><span class="positive" id="change">+0.18%  +0.00194</span></div>
+            <div class="chart-actions"><button class="subtle-button" id="indicatorsButton">ƒx اندیکاتورها</button><button class="icon-button" title="تمام صفحه">⛶</button><button class="icon-button" title="بیشتر">•••</button></div>
+          </div>
+          <div class="chart-legend"><span class="legend-green">●</span> O <b id="openVal">1.08392</b> <span class="legend-red">●</span> H <b id="highVal">1.08461</b> <span class="legend-green">●</span> L <b id="lowVal">1.08370</b> <span> C <b id="closeVal">1.08426</b></span></div>
+          <div class="chart-wrap"><canvas id="chartCanvas" aria-label="نمودار کندل آزمایشی"></canvas><div class="chart-watermark">MJ<span>•</span></div><div class="chart-tooltip" id="chartTooltip">داده‌ها نمایشی هستند</div></div>
+          <div class="chart-bottom"><span>◷ ۱۴:۳۰:۰۰ (UTC+3:30)</span><span>درصدی　 لگاریتمی　 خودکار</span></div>
+        </div>
+        <div class="lower-panels">
+          <section class="indicator-card glass"><div class="section-title"><div><b>RSI (14)</b><small>شاخص قدرت نسبی</small></div><span class="indicator-value">54.28</span></div><div class="mini-chart" id="rsiChart"></div></section>
+          <section class="indicator-card glass"><div class="section-title"><div><b>حجم معاملات</b><small>Volume · داده آزمایشی</small></div><span class="muted">—</span></div><div class="volume-bars" id="volumeBars"></div></section>
+        </div>
+        <footer class="statusbar"><span><i class="status-dot"></i> رابط کاربری آزمایشی</span><span>بدون اتصال به داده زنده</span><span>نسخه 0.1.0</span></footer>
+      </section>
+
+      <aside class="watchlist glass" id="watchlist">
+        <div class="watchlist-heading"><div><h2>قیمت‌ها</h2><small>فهرست پیگیری</small></div><button class="tiny-button" id="collapseWatchlist" title="جمع کردن">›</button></div>
+        <div class="watchlist-search"><span>⌕</span><input id="searchPairs" placeholder="جستجوی نماد..." aria-label="جستجوی نماد"></div>
+        <div class="watchlist-label"><span>نماد</span><span>آخرین قیمت</span><span>٪</span></div>
+        <div class="pair-list" id="pairList">
+          <button class="pair-row selected" data-pair="EUR/USD"><span class="pair-name"><i class="coin euro">€</i><span><b>EUR/USD</b><small>یورو / دلار</small></span></span><strong>1.08426</strong><em class="up">+0.18%</em></button>
+          <button class="pair-row" data-pair="GBP/USD"><span class="pair-name"><i class="coin pound">£</i><span><b>GBP/USD</b><small>پوند / دلار</small></span></span><strong>1.27183</strong><em class="up">+0.24%</em></button>
+          <button class="pair-row" data-pair="USD/JPY"><span class="pair-name"><i class="coin yen">¥</i><span><b>USD/JPY</b><small>دلار / ین</small></span></span><strong>149.382</strong><em class="down">−0.12%</em></button>
+          <button class="pair-row" data-pair="USD/CHF"><span class="pair-name"><i class="coin franc">₣</i><span><b>USD/CHF</b><small>دلار / فرانک</small></span></span><strong>0.88214</strong><em class="down">−0.08%</em></button>
+          <button class="pair-row" data-pair="AUD/USD"><span class="pair-name"><i class="coin aud">A</i><span><b>AUD/USD</b><small>دلار استرالیا</small></span></span><strong>0.65872</strong><em class="up">+0.31%</em></button>
+          <button class="pair-row" data-pair="USD/CAD"><span class="pair-name"><i class="coin cad">C</i><span><b>USD/CAD</b><small>دلار کانادا</small></span></span><strong>1.36791</strong><em class="down">−0.16%</em></button>
+          <button class="pair-row" data-pair="NZD/USD"><span class="pair-name"><i class="coin nzd">N</i><span><b>NZD/USD</b><small>دلار نیوزیلند</small></span></span><strong>0.61245</strong><em class="up">+0.09%</em></button>
+        </div>
+        <div class="watchlist-footer"><span class="plus">＋</span> افزودن نماد <span class="muted">به‌زودی</span></div>
+      </aside>
+    </main>
+    <div class="toast" id="toast"></div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
