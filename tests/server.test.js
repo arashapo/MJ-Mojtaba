@@ -1,0 +1,78 @@
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+
+let child;
+let baseUrl;
+
+async function freePort() {
+  const probe = createServer();
+  await new Promise((resolve, reject) => {
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", resolve);
+  });
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  return port;
+}
+
+before(async () => {
+  const port = await freePort();
+  baseUrl = "http://127.0.0.1:" + port;
+  child = spawn(process.execPath, ["server.js"], {
+    cwd: process.cwd(),
+    env: { ...process.env, PORT: String(port) },
+    stdio: "ignore"
+  });
+
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error("Test server exited before becoming ready.");
+    try {
+      const response = await fetch(baseUrl + "/api/health");
+      if (response.ok) return;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error("Test server did not become ready within 8 seconds.");
+});
+
+after(() => {
+  if (child && child.exitCode === null) child.kill();
+});
+
+test("local API health and static UI respond", async () => {
+  const health = await fetch(baseUrl + "/api/health");
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).ok, true);
+
+  const page = await fetch(baseUrl + "/");
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /MJ Mojtaba/);
+});
+
+test("invalid pair, side, and day ranges are rejected before provider access", async () => {
+  const cases = [
+    ["/api/candles?pair=not-a-pair", "unsupported pair"],
+    ["/api/candles?pair=eurusd&side=mid", "unsupported price side"],
+    ["/api/candles?pair=eurusd&days=0", "zero days"],
+    ["/api/candles?pair=eurusd&days=15", "more than fourteen days"],
+    ["/api/candles?pair=eurusd&days=1.5", "fractional days"],
+    ["/api/candles?pair=eurusd&days=abc", "non-numeric days"]
+  ];
+
+  for (const [path, label] of cases) {
+    const response = await fetch(baseUrl + path);
+    assert.equal(response.status, 400, label);
+    assert.equal(response.headers.get("access-control-allow-origin"), null, "local API must not publish wildcard CORS");
+  }
+});
+
+test("GBP/JPY is accepted by server-side pair validation", async () => {
+  const response = await fetch(baseUrl + "/api/candles?pair=gbpjpy&days=0");
+  const body = await response.json();
+  assert.equal(response.status, 400);
+  assert.match(body.error, /روز/);
+  assert.doesNotMatch(body.error, /پشتیبانی نمی‌شود/);
+});
