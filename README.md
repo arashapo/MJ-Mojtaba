@@ -18,6 +18,15 @@ A lightweight, Persian-first historical market chart workspace. The current buil
 - Collapsible tool and watchlist panels
 - Full-screen chart and responsive layout
 
+## Selecting a data provider and currency pair
+
+Use the **Data source** selector above the chart. The watchlist on the right is rebuilt to show only the major forex pairs listed for that provider.
+
+- **Dukascopy:** seven major USD pairs in the current app. Selecting a pair requests M15 historical data from the local Node.js service.
+- **Candl Replay:** EUR/USD, GBP/USD, USD/JPY, GBP/JPY and AUD/USD. Candl's public page lists downloadable OHLC CSV files in UTC, including M15. Choose a pair, download its CSV from the provider's website, then use **Import CSV** in the chart. The app parses the time, open, high, low and close columns and plots the imported candles. This is a manual file import, not a direct API connection.
+
+The Candl CSV importer accepts the published `time,open,high,low,close` column layout. Candl file data is held in the current app session; re-import it after restarting the page.
+
 ## Data source
 
 The current automatic source is the historical Dukascopy feed through `dukascopy-node`. The app requests seven days of M15 data and supports Bid and Ask. The API reports the source and UTC range; the interface does not silently substitute demo prices or another provider.
