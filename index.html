@@ -26,7 +26,7 @@
       </div>
       <div class="top-actions">
         <span class="market-status"><i></i> بازار نمایشی</span>
-        <button class="icon-button" title="تنظیمات">⚙</button>
+        <button class="icon-button" id="openSettings" title="تنظیمات" aria-label="تنظیمات">⚙</button>
         <div class="avatar">M</div>
       </div>
     </header>
@@ -85,6 +85,37 @@
         <div class="watchlist-footer"><span class="plus">＋</span> افزودن نماد <span class="muted">به‌زودی</span></div>
       </aside>
     </main>
+
+    <section class="settings-backdrop" id="settingsBackdrop" aria-hidden="true">
+      <div class="settings-modal glass" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="settings-head">
+          <div><span class="settings-kicker">PERSONAL APPEARANCE</span><h2 id="settingsTitle">تنظیمات ظاهری</h2><p>رنگ‌ها و پس‌زمینه محیط را مطابق سلیقه‌ات تغییر بده.</p></div>
+          <button class="icon-button" id="closeSettings" aria-label="بستن">✕</button>
+        </div>
+        <div class="settings-content">
+          <div class="settings-group">
+            <h3>رنگ بخش‌ها</h3>
+            <div class="color-setting"><label for="appBgColor">پس‌زمینه اصلی برنامه</label><input type="color" id="appBgColor" data-theme-color="appBg"></div>
+            <div class="color-setting"><label for="panelBgColor">پنل‌ها و کارت‌ها</label><input type="color" id="panelBgColor" data-theme-color="panelBg"></div>
+            <div class="color-setting"><label for="toolsBgColor">پنل ابزارها</label><input type="color" id="toolsBgColor" data-theme-color="toolsBg"></div>
+            <div class="color-setting"><label for="watchBgColor">پنل قیمت‌ها</label><input type="color" id="watchBgColor" data-theme-color="watchBg"></div>
+            <div class="color-setting"><label for="chartBgColor">پس‌زمینه نمودار</label><input type="color" id="chartBgColor" data-theme-color="chartBg"></div>
+            <div class="color-setting"><label for="accentColor">رنگ تأکیدی و انتخاب‌ها</label><input type="color" id="accentColor" data-theme-color="accent"></div>
+            <div class="color-setting"><label for="textColor">رنگ نوشته‌ها</label><input type="color" id="textColor" data-theme-color="text"></div>
+          </div>
+          <div class="settings-group chart-background-settings">
+            <h3>تصویر پس‌زمینه نمودار</h3>
+            <p class="settings-help">یک عکس از دستگاهت انتخاب کن. تصویر فقط در پشت نمودار قرار می‌گیرد.</p>
+            <label class="image-upload-button" for="chartBackgroundImage">انتخاب تصویر</label>
+            <input type="file" id="chartBackgroundImage" accept="image/*" hidden>
+            <div class="image-setting-row"><label for="imageOpacity">شفافیت تصویر</label><input type="range" id="imageOpacity" min="5" max="100" value="28"><output id="imageOpacityValue">۲۸٪</output></div>
+            <button class="remove-image-button" id="removeChartImage" type="button">حذف تصویر پس‌زمینه</button>
+            <small id="imageStatus" class="settings-help">هنوز تصویری انتخاب نشده است.</small>
+          </div>
+        </div>
+        <div class="settings-footer"><button id="resetAppearance" class="reset-settings-button">بازگشت به پیش‌فرض</button><button id="doneSettings" class="done-settings-button">ذخیره و بستن</button></div>
+      </div>
+    </section>
     <div class="toast" id="toast"></div>
   </div>
   <script src="app.js"></script>
