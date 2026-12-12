@@ -13,7 +13,7 @@ test("EMA uses SMA seed and exponential smoothing", () => {
   assert.deepEqual(values.slice(0, 2), [null, null]);
   assert.equal(values[2], 2);
   assert.ok(values[3] > values[2]);
-  assert.ok(values[9] < 10 && values[9] > 9);
+  assert.equal(values[9], 9);
 });
 
 test("Bollinger bands are ordered and symmetric around SMA", () => {
