@@ -159,7 +159,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
     $("#candlImportButton").hidden=activeSource!=="candl";
     $("#candlSiteLink").hidden=activeSource!=="candl";
     $("#priceSide").disabled=activeSource!=="dukascopy";
-    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{const f=button.dataset.frame;const rows=candlCsvByPair.get(activePair)||[];const base=rows.length>1?minimumCandleInterval(rows):Infinity;button.disabled=activeSource==="twelveData"?false:activeSource==="dukascopy"?!["1m","5m","15m","30m","1H","2H","4H","1D","1M"].includes(f):!rows.length||frameMs[f]<base;});
+    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{const f=button.dataset.frame;const rows=candlCsvByPair.get(activePair)||[];const base=rows.length>1?minimumCandleInterval(rows):Infinity;button.disabled=activeSource==="twelveData"?false:activeSource==="dukascopy"?!["1m","5m","15m","30m","1H","2H","4H","1D","1W","1M"].includes(f):!rows.length||frameMs[f]<base;});
   }
   function updateWatchlistRow(pair,quote){
     const row=$(".pair-row").find(item=>item.dataset.pair===pair);if(!row)return;
