@@ -165,8 +165,10 @@ async function twelveDataCandles(url,res) {
     const endpoint=new URL("https://api.twelvedata.com/time_series");
     endpoint.searchParams.set("symbol",pair);
     endpoint.searchParams.set("interval",interval);
-    endpoint.searchParams.set("outputsize",String(outputsize));
-    if(fromParam&&toParam){endpoint.searchParams.set("start_date",fromParam);endpoint.searchParams.set("end_date",toParam);}
+    if(fromParam&&toParam){
+      if(outputsize>5000)return send(res,400,{error:"بازه انتخابی برای این تایم‌فریم بیش از ۵۰۰۰ کندل دارد؛ بازه کوتاه‌تری انتخاب کن."});
+      endpoint.searchParams.set("start_date",fromParam);endpoint.searchParams.set("end_date",toParam);
+    }else endpoint.searchParams.set("outputsize",String(outputsize));
     endpoint.searchParams.set("timezone","UTC");
     endpoint.searchParams.set("format","JSON");
     endpoint.searchParams.set("apikey",apiKey);
