@@ -6,7 +6,7 @@
   "description": "Persian-first historical forex chart workspace with multi-timeframe data and drawing tools",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check app.js && node --check server.js && node --check fibonacci.js",
+    "check": "node --check app.js && node --check server.js && node --check fibonacci.js && node --check electron-main.js && node --check preload.cjs && node --check playwright.config.js",
     "test": "npm run check && node --test",
     "test:ui": "playwright test",
     "dist:win": "electron-builder --win nsis portable --x64"
