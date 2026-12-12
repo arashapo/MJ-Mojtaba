@@ -772,6 +772,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       if(selectedDrawing){const plot=currentDrawingPlot(),p1=drawingPoint(selectedDrawing,plot,1),p2=drawingPoint(selectedDrawing,plot,2);selectedDrawing.x1=(p1.x-plot.left)/plot.cw;selectedDrawing.y1=(p1.y-plot.top)/plot.ch;selectedDrawing.x2=(p2.x-plot.left)/plot.cw;selectedDrawing.y2=(p2.y-plot.top)/plot.ch;if(selectedDrawing.type==="fibonacciExtension"){const p3=drawingPoint(selectedDrawing,plot,3);selectedDrawing.x3=(p3.x-plot.left)/plot.cw;selectedDrawing.y3=(p3.y-plot.top)/plot.ch;}}
       dragHandle=hit?.drawing?.locked?null:(hit?(hit.handle||"move"):null);dragLastPoint=hit?p:null;refreshDrawingStylebar();
       if(dragHandle)canvas.setPointerCapture?.(event.pointerId);
+      else{isPanning=true;panStartX=event.clientX;panStartOffset=chartOffset;canvas.setPointerCapture?.(event.pointerId);canvas.style.cursor="grabbing";}
       drawChart();return;
     }
     if(activeTool==="crosshair")return;
