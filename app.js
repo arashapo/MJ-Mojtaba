@@ -401,7 +401,12 @@
         target.fillText(labels[i]+"% · "+price.toFixed(plot.digits),Math.max(x1,x2)+4,yy-3);
       });
     }
-    target.stroke();target.restore();
+    target.stroke();
+    if(selected&&!d.locked){
+      target.setLineDash([]);target.fillStyle="#dce4ff";target.strokeStyle="#657bd5";target.lineWidth=1;
+      [[x1,y1],[x2,y2]].forEach(([hx,hy])=>{target.beginPath();target.arc(hx,hy,4,0,Math.PI*2);target.fill();target.stroke();});
+    }
+    target.restore();
   }
   function chartPoint(event){
     const r=canvas.getBoundingClientRect(),left=12,right=70,top=18,bottom=28;
@@ -450,7 +455,8 @@
     }
     if(activeTool==="crosshair")return;
     if(activeTool==="eraser"){
-      if(drawings.length){drawings.pop();try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}catch(_){}drawChart();notify("آخرین ترسیم حذف شد.");}
+      if(selectedDrawing){drawings=drawings.filter(d=>d!==selectedDrawing);selectedDrawing=null;persistDrawings();drawChart();notify("ترسیم انتخاب‌شده حذف شد.");}
+      else notify("ابتدا یک ترسیم را با ابزار انتخاب انتخاب کن.");
       return;
     }
     if(activeTool==="horizontal"){
@@ -461,6 +467,18 @@
     else{
       const item={...draftPoint,x2:p.x,y2:p.y,visible:true,locked:false};drawings.push(item);selectedDrawing=item;draftPoint=null;
       persistDrawings();drawChart();notify("ترسیم روی نمودار ذخیره شد.");
+    }
+  });
+  document.addEventListener("keydown",event=>{
+    if(!selectedDrawing||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||""))return;
+    if(event.key==="Delete"||event.key==="Backspace"){
+      drawings=drawings.filter(d=>d!==selectedDrawing);selectedDrawing=null;persistDrawings();drawChart();event.preventDefault();
+    }else if(event.key.toLowerCase()==="h"){
+      selectedDrawing.visible=selectedDrawing.visible===false;persistDrawings();drawChart();
+      notify(selectedDrawing.visible?"ترسیم نمایش داده شد.":"ترسیم مخفی شد.");
+    }else if(event.key.toLowerCase()==="l"){
+      selectedDrawing.locked=!selectedDrawing.locked;persistDrawings();drawChart();
+      notify(selectedDrawing.locked?"ترسیم قفل شد.":"قفل ترسیم باز شد.");
     }
   });
   function drawVolume(){
