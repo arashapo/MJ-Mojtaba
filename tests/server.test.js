@@ -103,6 +103,17 @@ test("Twelve Data endpoint requires a server-side API key", async () => {
   const body = await response.json();
   assert.match(body.error, /کلید Twelve Data/);
 });
+test("Twelve Data validates history range before checking provider credentials", async () => {
+  const response = await fetch(baseUrl + "/api/twelvedata/candles?pair=EUR%2FUSD&interval=1day&days=367");
+  assert.equal(response.status, 400);
+});
+
+test("malformed encoded static paths return 400 without terminating the server", async () => {
+  const response = await fetch(baseUrl + "/%E0%A4%A");
+  assert.equal(response.status, 400);
+  const health = await fetch(baseUrl + "/api/health");
+  assert.equal(health.status, 200);
+});
 test("Twelve Data endpoint validates timeframe before provider access", async () => {
   const response = await fetch(baseUrl + "/api/twelvedata/candles?pair=EUR%2FUSD&interval=unsupported");
   assert.equal(response.status, 400);
