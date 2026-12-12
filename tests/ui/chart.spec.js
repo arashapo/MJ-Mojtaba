@@ -218,3 +218,25 @@ test("Fibonacci retracement and extension drawings can be edited and persisted",
   await page.mouse.click(bounds.x + 420, bounds.y + 140);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mj-drawings-EUR/USD") || "[]").at(-1)?.type)).toBe("fibonacciExtension");
 });
+
+test("all drawing tools create and persist their supported object types", async ({ page }) => {
+  const canvas = page.locator("#chartCanvas");
+  const bounds = await canvas.boundingBox();
+  const tools = [
+    ["horizontal",1],["vertical",1],["horizontalRay",1],["text",1],
+    ["trend",2],["ray",2],["arrow",2],["rectangle",2],["ellipse",2],
+    ["fibonacciFan",2],["fibonacci",2],["measure",2],["channel",3],["fibonacciExtension",3]
+  ];
+  let offset = 0;
+  for (const [tool,count] of tools) {
+    await page.locator(`[data-tool="${tool}"]`).click();
+    for (let point = 0; point < count; point++) {
+      const x = bounds.x + 130 + ((offset + point) % 6) * 42;
+      const y = bounds.y + 75 + ((offset + point) % 5) * 34;
+      await page.mouse.click(x,y);
+    }
+    offset += count;
+  }
+  const types = await page.evaluate(() => JSON.parse(localStorage.getItem("mj-drawings-EUR/USD") || "[]").map(item => item.type));
+  for (const [tool] of tools) expect(types).toContain(tool);
+});
