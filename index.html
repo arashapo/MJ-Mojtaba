@@ -39,6 +39,10 @@
         <div class="tool-separator"></div>
         <button class="tool" data-tool="trend" title="خط روند"><span>／</span><small>خط روند</small></button>
         <button class="tool" data-tool="horizontal" title="خط افقی"><span>―</span><small>خط افقی</small></button>
+        <button class="tool" data-tool="vertical" title="خط عمودی"><span>│</span><small>خط عمودی</small></button>
+        <button class="tool" data-tool="horizontalRay" title="نیم‌خط افقی"><span>⟶</span><small>نیم‌خط افقی</small></button>
+        <button class="tool" data-tool="arrow" title="پیکان"><span>↗</span><small>پیکان</small></button>
+        <button class="tool" data-tool="ellipse" title="بیضی"><span>◯</span><small>بیضی</small></button>
         <button class="tool" data-tool="ray" title="نیم‌خط"><span>⟋</span><small>نیم‌خط</small></button>
         <button class="tool" data-tool="rectangle" title="مستطیل"><span>▱</span><small>مستطیل</small></button>
         <button class="tool" data-tool="fibonacci" title="فیبوناچی"><span>⌁</span><small>فیبوناچی</small></button>
@@ -169,6 +173,7 @@
         <div class="settings-footer"><button id="resetAppearance" class="reset-settings-button">بازگشت به پیش‌فرض</button><button id="doneSettings" class="done-settings-button">ذخیره و بستن</button></div>
       </div>
     </section>
+    <div class="drawing-object-panel glass" id="drawingObjectPanel" hidden><div class="drawing-object-heading"><b>ترسیم‌های نمودار</b><button type="button" id="closeDrawingObjects">×</button></div><div id="drawingObjectList"></div></div>
     <div class="toast" id="toast"></div>
   </div>
   <script type="module" src="app.js"></script>
