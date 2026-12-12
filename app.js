@@ -210,7 +210,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#dataProvider").addEventListener("change",event=>{
     activeSource=["candl","twelveData"].includes(event.target.value)?event.target.value:"dukascopy";
     if(activeSource!=="twelveData")activeFrame="15m";
-    $("#timeframes button").forEach(button=>button.classList.toggle("active",button.dataset.frame===activeFrame));
+    $$("#timeframes button").forEach(button=>button.classList.toggle("active",button.dataset.frame===activeFrame));
     renderSourcePairs();
     $("#chartFrame").textContent=frameNames[activeFrame];$("#currentTimeframeLabel").textContent=frameNames[activeFrame]+" · UTC";
     try{localStorage.setItem("mj-data-source",activeSource);}catch(_){}
@@ -238,18 +238,18 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     draftPoint=null;selectedDrawing=null;refreshDrawingStylebar();
     $("#activePair").textContent=pair;$("#chartPair").textContent=pair;
     $("#priceSide").value=currentSide;
-    $$(".pair-row").forEach(row=>row.classList.toggle("selected",row.dataset.pair===pair));
+    $$$(".pair-row").forEach(row=>row.classList.toggle("selected",row.dataset.pair===pair));
     loadPairData();
   }
-  $(".pair-row").forEach(row => row.addEventListener("click", () => selectPair(row.dataset.pair)));
+  $$(".pair-row").forEach(row => row.addEventListener("click", () => selectPair(row.dataset.pair)));
   $("#searchPairs").addEventListener("input", e => {
     const q = e.target.value.trim().toLowerCase();
-    $(".pair-row").forEach(row => row.hidden = !row.textContent.toLowerCase().includes(q));
+    $$(".pair-row").forEach(row => row.hidden = !row.textContent.toLowerCase().includes(q));
   });
   $("#timeframes").addEventListener("click",e=>{
     const btn=e.target.closest("button[data-frame]");
     if(!btn||btn.disabled)return;
-    activeFrame=btn.dataset.frame;chartOffset=0;$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
+    activeFrame=btn.dataset.frame;chartOffset=0;$$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
     $("#chartFrame").textContent=frameNames[activeFrame];$("#currentTimeframeLabel").textContent=frameNames[activeFrame]+" · UTC";loadPairData();
   });
   $("#priceSide").addEventListener("change",e=>{currentSide=e.target.value==="ask"?"ask":"bid";loadPairData();});
@@ -376,7 +376,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#doneSettings").addEventListener("click", closeSettings);
   settingsBackdrop.addEventListener("click", e => { if (e.target === settingsBackdrop) closeSettings(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeSettings(); });
-  $("[data-theme-color]").forEach(input => input.addEventListener("input", () => {
+  $$("[data-theme-color]").forEach(input => input.addEventListener("input", () => {
     themeValues[input.dataset.themeColor] = input.value;
     applyTheme();
   }));
