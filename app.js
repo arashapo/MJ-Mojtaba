@@ -1,3 +1,5 @@
+import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
+
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -391,8 +393,8 @@
       if(d.type==="measure"){const p1=plot.hi-d.y1*(plot.hi-plot.lo),p2=plot.hi-d.y2*(plot.hi-plot.lo),delta=p2-p1,pct=p1?delta/p1*100:0;target.fillText("Δ "+delta.toFixed(plot.digits)+" ("+(pct>=0?"+":"")+pct.toFixed(2)+"%)",(x1+x2)/2,(y1+y2)/2-7);}
     } else if(d.type==="rectangle"){target.rect(x1,y1,x2-x1,y2-y1);target.fill();target.stroke();}
     else if(d.type==="fibonacci"){
-      const levels=[0,.236,.382,.5,.618,.786,1];
-      const labels=["0","23.6","38.2","50","61.8","78.6","100"];
+      const levels=DEFAULT_FIBONACCI_LEVELS;
+      const labels=levels.map(level=>String(Number((level*100).toFixed(1))));
       levels.forEach((level,i)=>{
         const yy=y1+(y2-y1)*level;
         const price=plot.hi-((yy-plot.top)/plot.ch)*(plot.hi-plot.lo);
