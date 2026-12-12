@@ -38,9 +38,9 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     "GBP/JPY": {label:"پوند / ین",symbol:"£¥",instrument:"gbpjpy",digits:3}
   };
   const sourcePairs = {
-    dukascopy: ["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD"],
+    dukascopy: ["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD","GBP/JPY"],
     candl: ["EUR/USD","GBP/USD","USD/JPY","GBP/JPY","AUD/USD"],
-    twelveData: ["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD"]
+    twelveData: ["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD","GBP/JPY"]
   };
   const frameNames = {"1m":"۱ دقیقه","5m":"۵ دقیقه","15m":"۱۵ دقیقه","30m":"۳۰ دقیقه","1H":"۱ ساعت","4H":"۴ ساعت","1D":"روزانه","1W":"هفتگی"};
   function notify(message) {
@@ -695,7 +695,9 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const p=chartPoint(event);
     if(activeTool==="cursor"){
       const hit=findDrawingAt(p);
-      selectedDrawing=hit?.drawing||null;dragHandle=hit?.drawing?.locked?null:(hit?(hit.handle||"move"):null);dragLastPoint=hit?p:null;refreshDrawingStylebar();
+      selectedDrawing=hit?.drawing||null;
+      if(selectedDrawing){const plot=currentDrawingPlot(),p1=drawingPoint(selectedDrawing,plot,1),p2=drawingPoint(selectedDrawing,plot,2);selectedDrawing.x1=(p1.x-plot.left)/plot.cw;selectedDrawing.y1=(p1.y-plot.top)/plot.ch;selectedDrawing.x2=(p2.x-plot.left)/plot.cw;selectedDrawing.y2=(p2.y-plot.top)/plot.ch;}
+      dragHandle=hit?.drawing?.locked?null:(hit?(hit.handle||"move"):null);dragLastPoint=hit?p:null;refreshDrawingStylebar();
       if(dragHandle)canvas.setPointerCapture?.(event.pointerId);
       drawChart();return;
     }
