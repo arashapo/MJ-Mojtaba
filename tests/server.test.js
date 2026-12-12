@@ -45,7 +45,9 @@ after(() => {
 test("local API health and static UI respond", async () => {
   const health = await fetch(baseUrl + "/api/health");
   assert.equal(health.status, 200);
-  assert.equal((await health.json()).ok, true);
+  const healthBody=await health.json();
+  assert.equal(healthBody.ok, true);
+  assert.deepEqual(healthBody.timeframes,["1m","5m","15m","30m","1h","4h","1d"]);
 
   const page = await fetch(baseUrl + "/");
   assert.equal(page.status, 200);
