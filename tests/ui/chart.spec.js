@@ -40,6 +40,37 @@ test("chart type, zoom and RSI period controls work", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => localStorage.getItem("mj-rsi-period"))).toBe("21");
 });
 
+test("mouse wheel independently zooms time and price scales", async ({ page }) => {
+  const canvas = page.locator("#chartCanvas");
+  const bounds = await canvas.boundingBox();
+  const initialCount = Number(await canvas.getAttribute("data-visible-candles"));
+  const initialMin = Number(await canvas.getAttribute("data-price-min"));
+  const initialMax = Number(await canvas.getAttribute("data-price-max"));
+
+  await page.mouse.move(bounds.x + bounds.width * 0.45, bounds.y + bounds.height * 0.45);
+  await page.mouse.wheel(0, -240);
+  await expect.poll(() => Number(canvas.getAttribute("data-visible-candles"))).toBeLessThan(initialCount);
+
+  const beforePriceZoomMin = Number(await canvas.getAttribute("data-price-min"));
+  const beforePriceZoomMax = Number(await canvas.getAttribute("data-price-max"));
+  await page.mouse.move(bounds.x + bounds.width - 30, bounds.y + bounds.height * 0.45);
+  await page.mouse.wheel(0, -240);
+  const afterPriceZoomMin = Number(await canvas.getAttribute("data-price-min"));
+  const afterPriceZoomMax = Number(await canvas.getAttribute("data-price-max"));
+  expect(afterPriceZoomMax - afterPriceZoomMin).toBeLessThan(beforePriceZoomMax - beforePriceZoomMin);
+
+  const panStartMin = afterPriceZoomMin;
+  await page.mouse.move(bounds.x + bounds.width - 30, bounds.y + bounds.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width - 30, bounds.y + bounds.height * 0.62);
+  await page.mouse.up();
+  await expect.poll(() => Number(canvas.getAttribute("data-price-min"))).not.toBe(panStartMin);
+
+  await page.locator("#resetZoom").click();
+  await expect.poll(() => Number(canvas.getAttribute("data-price-min"))).not.toBe(afterPriceZoomMin);
+  expect(initialMax).toBeGreaterThan(initialMin);
+});
+
 test("settings tabs open and close correctly", async ({ page }) => {
   await page.locator("#openSettings").click();
   await expect(page.locator(".settings-modal")).toBeVisible();
