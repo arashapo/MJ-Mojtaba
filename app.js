@@ -233,7 +233,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   function selectPair(pair){
     if(!pairs[pair]||!sourcePairs[activeSource].includes(pair))return;
     try { localStorage.setItem("mj-drawings-" + activePair, JSON.stringify(drawings)); } catch (_) {}
-    activePair=pair;chartOffset=0;
+    activePair=pair;chartOffset=0;renderSourcePairs();
     try { drawings = JSON.parse(localStorage.getItem("mj-drawings-" + activePair) || "[]"); } catch (_) { drawings = []; }
     draftPoint=null;selectedDrawing=null;refreshDrawingStylebar();
     $("#activePair").textContent=pair;$("#chartPair").textContent=pair;
