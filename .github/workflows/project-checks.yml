@@ -30,4 +30,4 @@ jobs:
             fi
             sleep 1
           done
-          node -e "const h=require('./health.json'); if(!h.ok || h.timeframe!=='M15') process.exit(1); console.log(h)"
+          node -e "const h=require('./health.json'); if(!h.ok || !Array.isArray(h.timeframes) || !h.timeframes.includes('15m')) process.exit(1); console.log(h)"
