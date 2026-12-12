@@ -312,6 +312,22 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     document.querySelectorAll("[data-settings-tab]").forEach(x=>x.classList.toggle("active",x===tab));
     document.querySelectorAll("[data-settings-page]").forEach(page=>{const active=page.dataset.settingsPage===tab.dataset.settingsTab;page.hidden=!active;page.classList.toggle("active",active);});
   }));
+  const desktopKeySettings=$("#desktopKeySettings"),browserKeySettings=$("#browserKeySettings");
+  if(window.mjDesktop){
+    desktopKeySettings.hidden=false;
+    window.mjDesktop.hasTwelveDataKey().then(hasKey=>{$("#twelveKeyStatus").textContent=hasKey?"کلید به‌صورت رمزگذاری‌شده ذخیره شده است.":"هنوز کلیدی ذخیره نشده است.";}).catch(()=>{$("#twelveKeyStatus").textContent="خواندن وضعیت کلید ممکن نشد.";});
+    $("#saveTwelveKey").addEventListener("click",async()=>{
+      const field=$("#twelveDataKey"),key=field.value.trim();if(!key){notify("ابتدا کلید را وارد کن.");return;}
+      try{await window.mjDesktop.saveTwelveDataKey(key);field.value="";$("#twelveKeyStatus").textContent="کلید با رمزگذاری سیستم ذخیره شد.";notify("کلید Twelve Data به‌صورت امن ذخیره شد.");if(activeSource==="twelveData")loadPairData();}
+      catch(error){notify("ذخیره کلید انجام نشد: "+String(error.message||error));}
+    });
+    $("#clearTwelveKey").addEventListener("click",async()=>{
+      try{await window.mjDesktop.clearTwelveDataKey();$("#twelveKeyStatus").textContent="کلید ذخیره‌شده حذف شد.";notify("کلید حذف شد.");if(activeSource==="twelveData")loadPairData();}
+      catch(error){notify("حذف کلید انجام نشد: "+String(error.message||error));}
+    });
+  }else{
+    browserKeySettings.hidden=false;
+  }
   syncChartSettings();
   applyChartSettings();
   const chartTypeSelect=$("#chartType");chartTypeSelect.value=chartType;
