@@ -150,7 +150,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     $("#candlImportButton").hidden=activeSource!=="candl";
     $("#candlSiteLink").hidden=activeSource!=="candl";
     $("#priceSide").disabled=activeSource!=="dukascopy";
-    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{const f=button.dataset.frame;const rows=candlCsvByPair.get(activePair)||[];const base=rows.length>1?Math.min(...rows.slice(1).map((row,i)=>row.timestamp-rows[i].timestamp).filter(v=>v>0)):Infinity;button.disabled=activeSource==="twelveData"?false:activeSource==="dukascopy"?!["1m","5m","15m","30m","1H","4H","1D"].includes(f):!rows.length||frameMs[f]<base;});
+    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{const f=button.dataset.frame;const rows=candlCsvByPair.get(activePair)||[];const base=rows.length>1?minimumCandleInterval(rows):Infinity;button.disabled=activeSource==="twelveData"?false:activeSource==="dukascopy"?!["1m","5m","15m","30m","1H","4H","1D"].includes(f):!rows.length||frameMs[f]<base;});
   }
   function parseCsvLine(line){
     const cells=[];let value="",quoted=false;
@@ -186,9 +186,14 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     return unique;
   }
   const frameMs={"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1H":3600000,"4H":14400000,"1D":86400000,"1W":604800000};
+  function minimumCandleInterval(rows){
+    let min=Infinity;
+    for(let i=1;i<rows.length;i++){const delta=rows[i].timestamp-rows[i-1].timestamp;if(delta>0&&delta<min)min=delta;}
+    return min;
+  }
   function resampleCandles(rows,frame){
     const interval=frameMs[frame];if(!interval||rows.length<2)return rows;
-    const base=Math.min(...rows.slice(1).map((row,i)=>row.timestamp-rows[i].timestamp).filter(v=>v>0));
+    const base=minimumCandleInterval(rows);
     if(!Number.isFinite(base)||interval<base)return rows;
     const groups=new Map();
     for(const row of rows){
