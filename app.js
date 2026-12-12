@@ -612,6 +612,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
     if(activeTool==="crosshair"&&pointerPosition){ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(188,201,255,.75)";ctx.beginPath();ctx.moveTo(pointerPosition.x,top);ctx.lineTo(pointerPosition.x,top+ch);ctx.moveTo(left,pointerPosition.y);ctx.lineTo(left+cw,pointerPosition.y);ctx.stroke();ctx.setLineDash([]);}
     const last=values[values.length-1].close,lastY=y(last);if(chartSettings.lastPrice&&chartSettings.priceScale){ctx.fillStyle="#1b9d7b";ctx.fillRect(w-right+5,lastY-9,60,18);ctx.fillStyle="#f1fff9";ctx.font=(chartSettings.scaleFont||10)+"px Vazirmatn";ctx.fillText(last.toFixed(pairs[activePair].digits),w-right+8,lastY+4);}
     drawVolume();
+    drawRsi();
   }
   function renderDrawing(d, plot, target) {
     if (d.visible === false) return;
