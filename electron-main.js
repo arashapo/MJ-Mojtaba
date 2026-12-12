@@ -1,9 +1,11 @@
-import { app, BrowserWindow, shell } from "electron";
+import { app, BrowserWindow, shell, ipcMain, safeStorage } from "electron";
+import { readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
 const HOST = "127.0.0.1";
 const PORT = 8787;
 let mainWindow;
+let keyFile;
 
 function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -22,7 +24,38 @@ async function waitForServer() {
   throw new Error("MJ Mojtaba local data service did not start.");
 }
 
+async function loadSavedTwelveDataKey() {
+  keyFile = path.join(app.getPath("userData"), "twelve-data-key.bin");
+  try {
+    if (safeStorage.isEncryptionAvailable()) {
+      const encrypted = await readFile(keyFile);
+      process.env.TWELVE_DATA_API_KEY = safeStorage.decryptString(encrypted);
+    }
+  } catch {
+    delete process.env.TWELVE_DATA_API_KEY;
+  }
+}
+
+function registerSecureKeyHandlers() {
+  ipcMain.handle("twelve-data:has-key", () => Boolean(process.env.TWELVE_DATA_API_KEY));
+  ipcMain.handle("twelve-data:set-key", async (_event, value) => {
+    const key = String(value || "").trim();
+    if (key.length < 8 || key.length > 256) throw new Error("کلید واردشده معتبر نیست.");
+    if (!safeStorage.isEncryptionAvailable()) throw new Error("رمزگذاری امن سیستم در دسترس نیست.");
+    await writeFile(keyFile, safeStorage.encryptString(key));
+    process.env.TWELVE_DATA_API_KEY = key;
+    return true;
+  });
+  ipcMain.handle("twelve-data:clear-key", async () => {
+    try { await unlink(keyFile); } catch {}
+    delete process.env.TWELVE_DATA_API_KEY;
+    return true;
+  });
+}
+
 async function createWindow() {
+  await loadSavedTwelveDataKey();
+  registerSecureKeyHandlers();
   process.env.PORT = String(PORT);
   process.env.MJ_CACHE_DIR = path.join(app.getPath("userData"), "dukascopy-cache");
   await import("./server.js");
@@ -37,6 +70,7 @@ async function createWindow() {
     backgroundColor: "#080d18",
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(app.getAppPath(), "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
