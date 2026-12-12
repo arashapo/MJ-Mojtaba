@@ -21,6 +21,23 @@ const instruments = {
 };
 const cache = new Map();
 const MAX_HISTORY_DAYS = 366;
+const mime = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8" };
+
+function send(res, status, body) {
+  res.writeHead(status, {
+    "Content-Type":"application/json; charset=utf-8",
+    "Cache-Control":"no-store",
+    "X-Content-Type-Options":"nosniff"
+  });
+  res.end(JSON.stringify(body));
+}
+
+function normalizeCandle(row) {
+  if (Array.isArray(row)) {
+    return { timestamp:Number(row[0]), open:Number(row[1]), high:Number(row[2]), low:Number(row[3]), close:Number(row[4]), volume:row[5] == null ? null : Number(row[5]) };
+  }
+  return { timestamp:Number(row.timestamp), open:Number(row.open), high:Number(row.high), low:Number(row.low), close:Number(row.close), volume:row.volume == null ? null : Number(row.volume) };
+}
 
 async function candles(url, res) {
   const instrument = (url.searchParams.get("pair") || "eurusd").toLowerCase();
