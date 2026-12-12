@@ -122,16 +122,21 @@ async function twelveDataCandles(url,res) {
   const allowedPairs=new Set(Object.values(instruments).map(item=>item.pair));
   if(!allowedPairs.has(pair)) return send(res,400,{error:"جفت‌ارز پشتیبانی نمی‌شود."});
   if(!twelveIntervals.has(interval)) return send(res,400,{error:"تایم‌فریم پشتیبانی نمی‌شود."});
+  const daysParam=url.searchParams.get("days");
+  const days=daysParam===null?7:Number(daysParam);
+  if(!Number.isInteger(days)||days<1||days>MAX_HISTORY_DAYS) return send(res,400,{error:"بازه تاریخچه باید عدد صحیح بین ۱ تا ۳۶۶ روز باشد."});
+  const intervalMs={"1min":60000,"5min":300000,"15min":900000,"30min":1800000,"1h":3600000,"2h":7200000,"4h":14400000,"1day":86400000,"1week":604800000,"1month":2629800000}[interval];
+  const outputsize=Math.max(1,Math.min(5000,Math.ceil(days*86400000/intervalMs)));
   const apiKey=process.env.TWELVE_DATA_API_KEY;
-  if(!apiKey) return send(res,503,{error:"کلید Twelve Data تنظیم نشده است.",hint:"کلید رایگان خود را در متغیر محیطی TWELVE_DATA_API_KEY قرار بده و سرور را دوباره اجرا کن."});
-  const cacheKey=pair+":"+interval;
+  if(!apiKey) return send(res,503,{error:"کلید Twelve Data تنظیم نشده است.",hint:"کلید API خود را در تنظیمات برنامه یا متغیر محیطی TWELVE_DATA_API_KEY قرار بده."});
+  const cacheKey=pair+":"+interval+":"+outputsize;
   const cached=twelveCache.get(cacheKey);
   if(cached&&Date.now()-cached.savedAt<60_000) return send(res,200,{...cached.payload,cache:"memory"});
   try {
     const endpoint=new URL("https://api.twelvedata.com/time_series");
     endpoint.searchParams.set("symbol",pair);
     endpoint.searchParams.set("interval",interval);
-    endpoint.searchParams.set("outputsize","5000");
+    endpoint.searchParams.set("outputsize",String(outputsize));
     endpoint.searchParams.set("timezone","UTC");
     endpoint.searchParams.set("format","JSON");
     endpoint.searchParams.set("apikey",apiKey);
