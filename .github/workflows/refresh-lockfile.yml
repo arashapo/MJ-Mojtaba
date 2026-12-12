@@ -18,17 +18,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate reproducible dependency lock
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Commit lockfile when changed
+      - name: Generate and commit lockfile safely
         run: |
-          test -f package-lock.json
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "package-lock.json is already current"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: sync npm lockfile [skip ci]"
-          git push
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            test -f package-lock.json
+            git add package-lock.json
+            if git diff --cached --quiet; then
+              echo "package-lock.json is already current"
+              exit 0
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: sync npm lockfile [skip ci]"
+            if git push origin HEAD:main; then exit 0; fi
+            echo "Push raced with another main update; retrying from latest main"
+          done
+          exit 1
