@@ -189,7 +189,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     try { localStorage.setItem("mj-drawings-" + activePair, JSON.stringify(drawings)); } catch (_) {}
     activePair=pair;
     try { drawings = JSON.parse(localStorage.getItem("mj-drawings-" + activePair) || "[]"); } catch (_) { drawings = []; }
-    draftPoint=null;
+    draftPoint=null;selectedDrawing=null;refreshDrawingStylebar();
     $("#activePair").textContent=pair;$("#chartPair").textContent=pair;
     $("#priceSide").value=currentSide;
     $$(".pair-row").forEach(row=>row.classList.toggle("selected",row.dataset.pair===pair));
@@ -564,7 +564,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(!draftPoint){draftPoint={type:activeTool,x1:p.x,y1:p.y,x2:p.x,y2:p.y,color:"#22c55e",width:1.5,lineStyle:"solid"};notify("نقطه دوم را روی نمودار انتخاب کن.");}
     else if(activeTool==="channel"&&draftPoint.type==="channel"&&!draftPoint.secondPoint){draftPoint.x2=p.x;draftPoint.y2=p.y;draftPoint.secondPoint=true;notify("نقطه سوم را برای تعیین عرض کانال انتخاب کن.");drawChart();}
     else{
-      const item={...draftPoint,x2:draftPoint.type==="channel"?draftPoint.x2:p.x,y2:draftPoint.type==="channel"?draftPoint.y2:p.y,offsetY:draftPoint.type==="channel"?p.y-(draftPoint.y1+(draftPoint.y2-draftPoint.y1)*((p.x-draftPoint.x1)/Math.max(.0001,draftPoint.x2-draftPoint.x1))):0,visible:true,locked:false};delete item.secondPoint;drawings.push(item);selectedDrawing=item;draftPoint=null;refreshDrawingStylebar();
+      const item={...draftPoint,x2:draftPoint.type==="channel"?draftPoint.x2:p.x,y2:draftPoint.type==="channel"?draftPoint.y2:p.y,offsetY:draftPoint.type==="channel"?p.y-(draftPoint.y1+(draftPoint.y2-draftPoint.y1)*((p.x-draftPoint.x1)/(Math.abs(draftPoint.x2-draftPoint.x1)<.0001?.0001:draftPoint.x2-draftPoint.x1))):0,visible:true,locked:false};delete item.secondPoint;drawings.push(item);selectedDrawing=item;draftPoint=null;refreshDrawingStylebar();
       persistDrawings();drawChart();notify("ترسیم روی نمودار ذخیره شد.");
     }
   });
