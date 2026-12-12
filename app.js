@@ -97,7 +97,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     try{
       const url=source==="twelveData"
         ? API_BASE+"/api/twelvedata/candles?pair="+encodeURIComponent(pair)+"&interval="+encodeURIComponent(({ "1m":"1min","5m":"5min","15m":"15min","30m":"30min","1H":"1h","4H":"4h","1D":"1day","1W":"1week" })[frame])
-        : API_BASE+"/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&days=7";
+        : API_BASE+"/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&timeframe="+encodeURIComponent(frame.toLowerCase())+"&days="+(frame==="1m"?3:7);
       const response=await fetch(url,{signal:requestController.signal,cache:"no-store"});
       const payload=await response.json();
       if(!response.ok)throw new Error(payload.hint||payload.error||"دریافت داده ناموفق بود.");
@@ -142,7 +142,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     $("#candlImportButton").hidden=activeSource!=="candl";
     $("#candlSiteLink").hidden=activeSource!=="candl";
     $("#priceSide").disabled=activeSource!=="dukascopy";
-    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{button.disabled=activeSource!=="twelveData"&&button.dataset.frame!=="15m";});
+    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{const f=button.dataset.frame;button.disabled=activeSource==="twelveData"?false:activeSource==="dukascopy"?!["1m","5m","15m","30m","1H","4H","1D"].includes(f):!candlCsvByPair.has(activePair);});
   }
   function parseCandlCsv(text){
     const lines=text.replace(/^\\uFEFF/,"").trim().split(/\\r?\\n/);
@@ -172,6 +172,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     activeSource=["candl","twelveData"].includes(event.target.value)?event.target.value:"dukascopy";
     if(activeSource!=="twelveData")activeFrame="15m";
     $("#timeframes button").forEach(button=>button.classList.toggle("active",button.dataset.frame===activeFrame));
+    renderSourcePairs();
     $("#chartFrame").textContent=frameNames[activeFrame];
     try{localStorage.setItem("mj-data-source",activeSource);}catch(_){}
     const nextPair=sourcePairs[activeSource].includes(activePair)?activePair:sourcePairs[activeSource][0];
