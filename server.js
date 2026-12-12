@@ -120,6 +120,51 @@ async function candles(url, res) {
     send(res,502,{error:message,details,hint,source:SOURCE});
   }
 }
+
+const twelveIntervals = new Set(["1min","5min","15min","30min","1h","4h","1day","1week"]);
+const twelveCache = new Map();
+async function twelveDataCandles(url,res) {
+  const pair=(url.searchParams.get("pair")||"EUR/USD").toUpperCase();
+  const interval=(url.searchParams.get("interval")||"15min").toLowerCase();
+  const allowedPairs=new Set(Object.values(instruments).map(item=>item.pair));
+  if(!allowedPairs.has(pair)) return send(res,400,{error:"جفت‌ارز پشتیبانی نمی‌شود."});
+  if(!twelveIntervals.has(interval)) return send(res,400,{error:"تایم‌فریم پشتیبانی نمی‌شود."});
+  const apiKey=process.env.TWELVE_DATA_API_KEY;
+  if(!apiKey) return send(res,503,{error:"کلید Twelve Data تنظیم نشده است.",hint:"کلید رایگان خود را در متغیر محیطی TWELVE_DATA_API_KEY قرار بده و سرور را دوباره اجرا کن."});
+  const cacheKey=pair+":"+interval;
+  const cached=twelveCache.get(cacheKey);
+  if(cached&&Date.now()-cached.savedAt<60_000) return send(res,200,{...cached.payload,cache:"memory"});
+  try {
+    const endpoint=new URL("https://api.twelvedata.com/time_series");
+    endpoint.searchParams.set("symbol",pair);
+    endpoint.searchParams.set("interval",interval);
+    endpoint.searchParams.set("outputsize","5000");
+    endpoint.searchParams.set("timezone","UTC");
+    endpoint.searchParams.set("format","JSON");
+    endpoint.searchParams.set("apikey",apiKey);
+    const response=await fetch(endpoint,{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(15000)});
+    const body=await response.json();
+    if(!response.ok||body.status==="error"||body.code) {
+      const status=response.status===429?429:502;
+      const message=String(body.message||body.msg||"پاسخ نامعتبر از Twelve Data").slice(0,300);
+      return send(res,status,{error:message,source:"Twelve Data",providerCode:body.code||null});
+    }
+    if(!Array.isArray(body.values)) return send(res,502,{error:"پاسخ Twelve Data فاقد کندل معتبر است.",source:"Twelve Data"});
+    const candles=body.values.map(row=>{
+      const raw=String(row.datetime||"");
+      const timestamp=Date.parse(/(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(raw)?raw:raw.replace(" ","T")+"Z");
+      return {timestamp,open:Number(row.open),high:Number(row.high),low:Number(row.low),close:Number(row.close),volume:row.volume==null?null:Number(row.volume)};
+    }).filter(c=>Number.isFinite(c.timestamp)&&[c.open,c.high,c.low,c.close].every(Number.isFinite)).sort((a,b)=>a.timestamp-b.timestamp);
+    if(!candles.length) return send(res,502,{error:"برای این نماد و تایم‌فریم کندلی دریافت نشد.",source:"Twelve Data"});
+    const payload={source:"Twelve Data",pair,timeframe:interval,timezone:"UTC",fetchedAt:new Date().toISOString(),candles};
+    twelveCache.set(cacheKey,{savedAt:Date.now(),payload});
+    return send(res,200,payload);
+  } catch(error) {
+    const timeout=error?.name==="TimeoutError"||error?.name==="AbortError";
+    return send(res,502,{error:timeout?"مهلت اتصال به Twelve Data تمام شد.":String(error?.message||error).slice(0,300),source:"Twelve Data"});
+  }
+}
+
 async function serveStatic(url,res) {
   let pathname = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
   const allowed = new Set(["/index.html","/app.js","/styles.css"]);
@@ -138,6 +183,7 @@ const server = http.createServer(async (req,res) => {
   const url = new URL(req.url,"http://127.0.0.1");
   if (url.pathname === "/api/health") return send(res,200,{ok:true,source:SOURCE,timeframe:"M15",mode:"historical"});
   if (url.pathname === "/api/candles") return candles(url,res);
+  if (url.pathname === "/api/twelvedata/candles") return twelveDataCandles(url,res);
   return serveStatic(url,res);
 });
 server.listen(PORT,HOST,() => {
