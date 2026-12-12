@@ -296,6 +296,8 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
 
 
   let chartType=["candles","line","area","bars"].includes(localStorage.getItem("mj-chart-type"))?localStorage.getItem("mj-chart-type"):"candles";
+  let indicatorSettings={sma:false,ema:false,bollinger:false,macd:false};
+  try{indicatorSettings={...indicatorSettings,...JSON.parse(localStorage.getItem("mj-indicators")||"{}")};}catch(_){}
   const chartDefaults={ohlc:true,symbolName:true,provenance:true,legend:true,lastTime:true,priceScale:true,timeScale:true,lastPrice:true,scaleFont:10,horizontalGrid:true,verticalGrid:true,upColor:"#43e0b0",downColor:"#ff8298"};
   let chartSettings={...chartDefaults};
   try{chartSettings={...chartDefaults,...JSON.parse(localStorage.getItem("mj-chart-settings")||"{}")};}catch(_){}
@@ -345,6 +347,11 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
   applyChartSettings();
   const chartTypeSelect=$("#chartType");chartTypeSelect.value=chartType;
   chartTypeSelect.addEventListener("change",()=>{chartType=chartTypeSelect.value;try{localStorage.setItem("mj-chart-type",chartType);}catch(_){}drawChart();});
+  const historySelect=$("#historyDays");historySelect.value=String(historyDays);
+  historySelect.addEventListener("change",()=>{historyDays=Math.max(1,Math.min(366,Number(historySelect.value)||7));try{localStorage.setItem("mj-history-days",String(historyDays));}catch(_){}if(activeFrame!=="1M")loadPairData();});
+  const indicatorControls={showSma:"sma",showEma:"ema",showBollinger:"bollinger",showMacd:"macd"};
+  Object.entries(indicatorControls).forEach(([id,key])=>{const control=$("#"+id);control.checked=!!indicatorSettings[key];control.addEventListener("change",()=>{indicatorSettings[key]=control.checked;try{localStorage.setItem("mj-indicators",JSON.stringify(indicatorSettings));}catch(_){}$("#macdPanel").hidden=!indicatorSettings.macd;drawChart();drawMacd();});});
+  $("#macdPanel").hidden=!indicatorSettings.macd;
   $("#zoomIn").addEventListener("click",()=>{visibleCount=Math.max(24,Math.round(visibleCount*.8));chartOffset=0;drawChart();drawRsi();});
   $("#zoomOut").addEventListener("click",()=>{visibleCount=Math.min(1500,Math.round(visibleCount*1.25));chartOffset=0;drawChart();drawRsi();});
   $("#resetZoom").addEventListener("click",()=>{visibleCount=180;chartOffset=0;priceScale=null;drawChart();drawRsi();});
@@ -517,6 +524,20 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
       else{const ratio=Math.abs(p2.x-p1.x)<.0001?0:(p3.x-p1.x)/(p2.x-p1.x);const basePrice=a.price+(b.price-a.price)*ratio;d.offsetPrice=c.price-basePrice;}
     }
   }
+  function drawIndicatorOverlay(values,left,top,cw,ch,lo,hi){
+    if(!values.length)return;
+    const end=Math.max(0,chartData.length-chartOffset),start=Math.max(0,end-values.length),history=chartData.slice(0,end);
+    const xStep=cw/values.length,y=value=>top+(hi-value)/(hi-lo)*ch;
+    const stroke=(series,color,width=1.5,dash=[])=>{
+      const visible=series.slice(start,end);let started=false;
+      ctx.beginPath();ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=width;
+      visible.forEach((value,index)=>{if(!Number.isFinite(value))return;const x=left+index*xStep+xStep/2;if(!started){ctx.moveTo(x,y(value));started=true;}else ctx.lineTo(x,y(value));});
+      if(started)ctx.stroke();ctx.setLineDash([]);
+    };
+    if(indicatorSettings.sma)stroke(sma(history,20),"#f5c66b",1.7);
+    if(indicatorSettings.ema)stroke(ema(history,20),"#70b7ff",1.7);
+    if(indicatorSettings.bollinger){const bands=bollinger(history,20,2);stroke(bands.map(item=>item?.upper??null),"rgba(183,151,255,.9)",1.1,[4,3]);stroke(bands.map(item=>item?.middle??null),"rgba(183,151,255,.75)",1,[2,3]);stroke(bands.map(item=>item?.lower??null),"rgba(183,151,255,.9)",1.1,[4,3]);}
+  }
   function drawChart(){
     const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
     const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -541,6 +562,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
       if(chartType==="area"){ctx.lineTo(left+cw,top+ch);ctx.lineTo(left,top+ch);ctx.closePath();const gradient=ctx.createLinearGradient(0,top,0,top+ch);gradient.addColorStop(0,"rgba(107,139,255,.30)");gradient.addColorStop(1,"rgba(107,139,255,.015)");ctx.fillStyle=gradient;ctx.fill();}
       ctx.beginPath();values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2;if(i===0)ctx.moveTo(cx,y(v.close));else ctx.lineTo(cx,y(v.close));});ctx.strokeStyle="#91a8ff";ctx.lineWidth=1.8;ctx.stroke();
     }
+    drawIndicatorOverlay(values,left,top,cw,ch,lo,hi);
     const plot={left,top,cw,ch,rightEdge:left+cw,bottom:top+ch,lo,hi,digits:pairs[activePair].digits,values};
     drawings.forEach(d=>renderDrawing(d,plot,ctx));
     if(draftPoint){const px=pointerPosition?.x??(left+draftPoint.x1*cw),py=pointerPosition?.y??(top+draftPoint.y1*ch);renderDrawing({...draftPoint,x2:Math.min(1,Math.max(0,(px-left)/cw)),y2:Math.min(1,Math.max(0,(py-top)/ch))},plot,ctx);}
