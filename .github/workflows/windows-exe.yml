@@ -10,6 +10,7 @@ on:
       - "styles.css"
       - "fibonacci.js"
       - "indicators.js"
+      - "market-data.js"
       - "preload.cjs"
       - "electron-main.js"
       - "package.json"
