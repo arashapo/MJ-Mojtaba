@@ -426,7 +426,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const px=p.x*cw+12,py=p.y*ch+18;
     let best=null,bestDistance=18;
     drawings.forEach(d=>{
-      if(d.visible===false||d.locked)return;
+      if(d.visible===false)return;
       for(const [handle,x,y] of [["start",d.x1,d.y1],["end",d.x2??d.x1,d.y2??d.y1]]){
         const distance=Math.hypot(px-(12+x*cw),py-(18+y*ch));
         if(distance<bestDistance){best={drawing:d,handle};bestDistance=distance;}
@@ -451,7 +451,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const p=chartPoint(event);
     if(activeTool==="cursor"){
       const hit=findDrawingAt(p);
-      selectedDrawing=hit?.drawing||null;dragHandle=hit?.handle||null;
+      selectedDrawing=hit?.drawing||null;dragHandle=hit?.drawing?.locked?null:(hit?.handle||null);
       if(dragHandle)canvas.setPointerCapture?.(event.pointerId);
       drawChart();return;
     }
