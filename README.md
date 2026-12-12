@@ -5,7 +5,7 @@ A lightweight, Persian-first historical market chart workspace. The current buil
 ## Current features
 
 - Dark glass-style responsive interface
-- Historical candlestick charts with 1m, 5m, 15m, 30m, 1H, 2H, 4H, 1D and 1M intervals; Twelve Data also supports 1W
+- Historical candlestick charts with 1m, 5m, 15m, 30m, 1H, 2H, 4H, 1D, 1W and 1M intervals
 - Candlestick, OHLC bar, line and area chart styles
 - Zoom controls, independent mouse-wheel X/Y zoom, horizontal and vertical panning, and a selectable history range up to one year
 - Eight major currency pairs: EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD, NZD/USD and GBP/JPY
