@@ -5,15 +5,18 @@ A lightweight, Persian-first historical market chart workspace. The current buil
 ## Current features
 
 - Dark glass-style responsive interface
-- Historical 15-minute (M15) candlestick chart
+- Historical candlestick charts with 1m, 5m, 15m, 30m, 1H, 4H and 1D Dukascopy intervals; Twelve Data also supports 1W
+- Candlestick, OHLC bar, line and area chart styles
+- Zoom controls, mouse-wheel zoom and Space+drag chart panning
 - Seven major currency pairs: EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD and NZD/USD
 - Bid / Ask selection
 - Data-source label, connection status and UTC timestamp
 - Volume display when the source provides volume
 - RSI (14), calculated from the candles currently loaded
-- Drawing tools: crosshair, trend line, horizontal/vertical lines, rays, arrow, rectangle, ellipse, parallel channel, Fibonacci retracement/fan, text, measure and erase
+- Drawing tools: crosshair, trend line, horizontal/vertical lines, rays, arrow, rectangle, ellipse, parallel channel, Fibonacci retracement/fan/extension, text, measure and erase
 - Per-object drawing controls: line color, width, style, fill color/opacity, text, visibility, lock and delete
-- Drawing persistence per pair in the current browser profile
+- Drawing persistence per pair with timestamp/price anchors, plus JSON import/export
+- Per-object style controls, visibility and lock state
 - Custom colors for app, panels, chart, tools, watchlist, accent and text
 - Optional chart background image, opacity control and local persistence
 - Collapsible tool and watchlist panels
@@ -23,11 +26,11 @@ A lightweight, Persian-first historical market chart workspace. The current buil
 
 Use the **Data source** selector above the chart. The watchlist on the right is rebuilt to show only the major forex pairs listed for that provider.
 
-- **Dukascopy:** seven major USD pairs in the current app. Selecting a pair requests M15 historical data from the local Node.js service.
+- **Dukascopy:** eight major pairs, Bid/Ask prices, and 1m, 5m, 15m, 30m, 1H, 4H and 1D historical intervals.
 - **Candl Replay:** EUR/USD, GBP/USD, USD/JPY, GBP/JPY and AUD/USD. Download an OHLC CSV in UTC and use **Import CSV**. This remains a manual import, not a direct API connection.
-- **Twelve Data:** seven major USD pairs with 1m, 5m, 15m, 30m, 1H, 4H, 1D and 1W intervals. The local Node.js server proxies requests so the API key is not exposed in browser code. A Twelve Data API key is required; free-tier quotas and available symbols are controlled by Twelve Data.
+- **Twelve Data:** eight major pairs with 1m, 5m, 15m, 30m, 1H, 4H, 1D and 1W intervals. The local Node.js server proxies requests. The Windows app stores the API key using Windows-backed Electron safeStorage encryption; the key is never written into the browser's localStorage or GitHub.
 
-The Candl CSV importer accepts `time,open,high,low,close` columns. Candl file data is held in the current app session; re-import it after restarting the page.
+The Candl CSV importer accepts `time,open,high,low,close` columns, optional `volume`, ISO timestamps or Unix timestamps (seconds/milliseconds), UTF-8 BOM and quoted CSV cells. Higher intervals are aggregated from the imported candles when the source resolution permits it. Imported CSV remains in the current app session; re-import it after restarting the page.
 
 ### Configure Twelve Data (optional)
 
@@ -38,11 +41,11 @@ $env:TWELVE_DATA_API_KEY = "YOUR_TWELVE_DATA_API_KEY"
 npm start
 ```
 
-Restart the server after changing the key. If the variable is absent, the app returns a clear configuration message instead of exposing a key or falling back to sample data. Twelve Data usage is subject to the provider's current rate limits and plan quotas.
+Restart the server after changing the key. In the Windows EXE, open Settings → Data Sources to save the key encrypted with the Windows account. If the variable is absent, the app returns a clear configuration message instead of exposing a key or falling back to sample data. Twelve Data usage is subject to the provider's current rate limits and plan quotas.
 
 ## Data source
 
-The current automatic source is the historical Dukascopy feed through `dukascopy-node`. The app requests seven days of M15 data and supports Bid and Ask. Dukascopy currently supplies M15 only in this app. Twelve Data is accessed through `/api/twelvedata/candles` on the local server; it requests the selected interval and keeps the key server-side. No provider is silently substituted.
+The automatic Dukascopy source uses `dukascopy-node` and requests the selected supported interval; the default history range is seven days (three days for M1). Twelve Data is accessed through `/api/twelvedata/candles` on the local server; it requests the selected interval and keeps the key server-side. No provider is silently substituted.
 
 Candl Replay currently publishes historical candle downloads as CSV. Its published documentation describes the CSV fields, supported markets and timeframes, but this repository does not yet include a verified automated Candl Replay downloader. Therefore the app must not label Candl Replay as connected.
 
@@ -66,10 +69,11 @@ The local Node.js service must remain open while using the app. GitHub Pages can
 
 ```powershell
 npm test
+npm run test:ui
 ```
 
-This runs JavaScript syntax checks and Node.js API tests, including provider validation and the missing-key Twelve Data response. A live Twelve Data request requires a valid key and network access; a live browser interaction test is not yet included.
+This runs syntax checks and Node.js API regression tests. Browser interaction tests run separately with `npm run test:ui` and Playwright; they cover chart controls, settings, drawing persistence, CSV import and interval changes. Live Twelve Data requests still require a valid key and network access.
 
-## Windows EXE direction
+## Windows desktop EXE
 
-The browser interface and local data service are kept separate so the same app can later be packaged as a lightweight Windows desktop executable. An EXE has not been built in this version.
+The Electron desktop shell starts the local data service automatically. It includes a Windows installer and a portable EXE build. GitHub Actions builds both on Windows; download the latest `MJ-Mojtaba-Windows-EXE` artifact from the successful [Windows EXE workflow](https://github.com/arashapo/MJ-Mojtaba/actions/workflows/windows-exe.yml). The build artifact is retained for 14 days. The desktop build is a chart/data viewer only: it does not connect to a broker, place orders or generate trade signals.
