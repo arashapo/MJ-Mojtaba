@@ -59,7 +59,8 @@ test("invalid pair, side, and day ranges are rejected before provider access", a
     ["/api/candles?pair=eurusd&days=0", "zero days"],
     ["/api/candles?pair=eurusd&days=15", "more than fourteen days"],
     ["/api/candles?pair=eurusd&days=1.5", "fractional days"],
-    ["/api/candles?pair=eurusd&days=abc", "non-numeric days"]
+    ["/api/candles?pair=eurusd&days=abc", "non-numeric days"],
+    ["/api/candles?pair=eurusd&timeframe=1w", "unsupported Dukascopy timeframe"]
   ];
 
   for (const [path, label] of cases) {
@@ -67,6 +68,14 @@ test("invalid pair, side, and day ranges are rejected before provider access", a
     assert.equal(response.status, 400, label);
     assert.equal(response.headers.get("access-control-allow-origin"), null, "local API must not publish wildcard CORS");
   }
+});
+
+test("Dukascopy accepts supported non-M15 timeframe before provider access", async () => {
+  const response = await fetch(baseUrl + "/api/candles?pair=eurusd&timeframe=1h&days=0");
+  const body = await response.json();
+  assert.equal(response.status, 400);
+  assert.match(body.error, /روز/);
+  assert.doesNotMatch(body.error, /تایم‌فریم/);
 });
 
 test("GBP/JPY is accepted by server-side pair validation", async () => {
