@@ -62,7 +62,7 @@ test("invalid pair, side, and day ranges are rejected before provider access", a
     ["/api/candles?pair=eurusd&days=367", "more than one year"],
     ["/api/candles?pair=eurusd&days=1.5", "fractional days"],
     ["/api/candles?pair=eurusd&days=abc", "non-numeric days"],
-    ["/api/candles?pair=eurusd&timeframe=1w", "unsupported Dukascopy timeframe"]
+    ["/api/candles?pair=eurusd&timeframe=1q", "unsupported Dukascopy timeframe"]
   ];
 
   for (const [path, label] of cases) {
