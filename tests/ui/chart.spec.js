@@ -194,3 +194,9 @@ test("history range selector is sent to Dukascopy", async ({ page }) => {
   await page.locator("#historyDays").selectOption("30");
   await expect.poll(() => requested).toContain("days=30");
 });
+
+test("watchlist refresh fetches independent quotes for listed pairs", async ({ page }) => {
+  await page.locator("#refreshWatchlist").click();
+  await expect(page.locator("#watchlistQuoteStatus")).toContainText("نماد به‌روزرسانی شد");
+  await expect.poll(() => page.locator("#pairList .pair-row strong").filter({hasText:/1\.05/}).count()).toBeGreaterThan(0);
+});
