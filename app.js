@@ -377,11 +377,13 @@
     const last=values[values.length-1].close,lastY=y(last);ctx.fillStyle="#1b9d7b";ctx.fillRect(w-right+5,lastY-9,60,18);ctx.fillStyle="#f1fff9";ctx.font="10px Vazirmatn";ctx.fillText(last.toFixed(pairs[activePair].digits),w-right+8,lastY+4);
   }
   function renderDrawing(d, plot, target) {
+    if (d.visible === false) return;
     const px = x => plot.left + x * plot.cw;
     const py = y => plot.top + y * plot.ch;
     const x1=px(d.x1), y1=py(d.y1), x2=px(d.x2 ?? d.x1), y2=py(d.y2 ?? d.y1);
-    target.save(); target.strokeStyle="#f2c879"; target.fillStyle="rgba(242,200,121,.10)";
-    target.lineWidth=1.5; target.setLineDash(d.type==="measure"?[4,3]:[]);
+    const selected = drawings.includes(d) && drawings[drawings.indexOf(d)] === selectedDrawing;
+    target.save(); target.strokeStyle=selected?"#aebaff":"#f2c879"; target.fillStyle="rgba(242,200,121,.10)";
+    target.lineWidth=selected?2.2:1.5; target.setLineDash(d.type==="measure"?[4,3]:[]);
     target.beginPath();
     if(d.type==="horizontal"){target.moveTo(plot.left,y1);target.lineTo(plot.rightEdge,y1);}
     else if(d.type==="trend"||d.type==="ray"||d.type==="measure"){
@@ -406,28 +408,59 @@
     const cw=Math.max(1,r.width-left-right),ch=Math.max(1,r.height-top-bottom);
     return {x:Math.min(1,Math.max(0,(event.clientX-r.left-left)/cw)),y:Math.min(1,Math.max(0,(event.clientY-r.top-top)/ch))};
   }
+  let selectedDrawing = null;
+  let dragHandle = null;
+  function persistDrawings(){
+    try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}
+    catch(_){notify("ذخیره ترسیم‌ها در این مرورگر ممکن نشد.");}
+  }
+  function findDrawingAt(p){
+    const rect=canvas.getBoundingClientRect(),cw=Math.max(1,rect.width-82),ch=Math.max(1,rect.height-46);
+    const px=p.x*cw+12,py=p.y*ch+18;
+    let best=null,bestDistance=18;
+    drawings.forEach(d=>{
+      if(d.visible===false||d.locked)return;
+      for(const [handle,x,y] of [["start",d.x1,d.y1],["end",d.x2??d.x1,d.y2??d.y1]]){
+        const distance=Math.hypot(px-(12+x*cw),py-(18+y*ch));
+        if(distance<bestDistance){best={drawing:d,handle};bestDistance=distance;}
+      }
+    });
+    return best;
+  }
   canvas.addEventListener("pointermove",event=>{
     pointerPosition={x:event.clientX-canvas.getBoundingClientRect().left,y:event.clientY-canvas.getBoundingClientRect().top};
+    if(dragHandle&&selectedDrawing){
+      const p=chartPoint(event),prefix=dragHandle==="start"?"1":"2";
+      selectedDrawing["x"+prefix]=p.x;selectedDrawing["y"+prefix]=p.y;
+      drawChart();return;
+    }
     if(draftPoint){drawChart();return;}
-    if(activeTool==="crosshair")drawChart();
+    if(activeTool==="crosshair"||activeTool==="cursor")drawChart();
   });
-  canvas.addEventListener("pointerleave",()=>{pointerPosition=null;if(activeTool==="crosshair")drawChart();});
+  canvas.addEventListener("pointerup",()=>{if(dragHandle){dragHandle=null;persistDrawings();notify("نقطه ترسیم ذخیره شد.");}});
+  canvas.addEventListener("pointerleave",()=>{pointerPosition=null;if(activeTool==="crosshair"&&!dragHandle)drawChart();});
   canvas.addEventListener("pointerdown",event=>{
-    if(!chartData.length||activeTool==="cursor"||activeTool==="crosshair")return;
+    if(!chartData.length)return;
     const p=chartPoint(event);
+    if(activeTool==="cursor"){
+      const hit=findDrawingAt(p);
+      selectedDrawing=hit?.drawing||null;dragHandle=hit?.handle||null;
+      if(dragHandle)canvas.setPointerCapture?.(event.pointerId);
+      drawChart();return;
+    }
+    if(activeTool==="crosshair")return;
     if(activeTool==="eraser"){
       if(drawings.length){drawings.pop();try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}catch(_){}drawChart();notify("آخرین ترسیم حذف شد.");}
       return;
     }
     if(activeTool==="horizontal"){
-      drawings.push({type:"horizontal",x1:p.x,y1:p.y,x2:p.x,y2:p.y});
-      try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}catch(_){}drawChart();return;
+      const item={type:"horizontal",x1:p.x,y1:p.y,x2:p.x,y2:p.y,visible:true,locked:false};
+      drawings.push(item);selectedDrawing=item;persistDrawings();drawChart();return;
     }
     if(!draftPoint){draftPoint={type:activeTool,x1:p.x,y1:p.y,x2:p.x,y2:p.y};notify("نقطه دوم را روی نمودار انتخاب کن.");}
     else{
-      drawings.push({...draftPoint,x2:p.x,y2:p.y});draftPoint=null;
-      try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}catch(_){}
-      drawChart();notify("ترسیم روی نمودار ذخیره شد.");
+      const item={...draftPoint,x2:p.x,y2:p.y,visible:true,locked:false};drawings.push(item);selectedDrawing=item;draftPoint=null;
+      persistDrawings();drawChart();notify("ترسیم روی نمودار ذخیره شد.");
     }
   });
   function drawVolume(){
