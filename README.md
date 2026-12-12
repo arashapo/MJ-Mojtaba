@@ -7,7 +7,7 @@ A lightweight, Persian-first historical market chart workspace. The current buil
 - Dark glass-style responsive interface
 - Historical candlestick charts with 1m, 5m, 15m, 30m, 1H, 2H, 4H, 1D, 1W and 1M intervals
 - Candlestick, OHLC bar, line and area chart styles
-- Zoom controls, independent mouse-wheel X/Y zoom, horizontal and vertical panning, and a selectable history range up to one year
+- Zoom controls, independent mouse-wheel X/Y zoom, horizontal and vertical panning, and quick history presets and a custom start/end date range up to one year
 - Eight major currency pairs: EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD, NZD/USD and GBP/JPY
 - Bid / Ask selection
 - Data-source label, connection status and UTC timestamp
@@ -45,7 +45,7 @@ Restart the server after changing the key. In the Windows EXE, open Settings →
 
 ## Data source
 
-The automatic Dukascopy source uses `dukascopy-node`; its supported intervals include 2H and 1M aggregated from H1 and D1 data. The history range can be selected up to 366 days (M1 requests use the selected range). Twelve Data is accessed through `/api/twelvedata/candles` on the local server; it requests the selected interval and history range (up to 5,000 candles) and keeps the key server-side. No provider is silently substituted.
+The automatic Dukascopy source uses `dukascopy-node`; its supported intervals include 2H and 1M aggregated from H1 and D1 data. Quick history presets and a custom start/end date range are supported up to 366 days. Custom ranges are capped at 5,000 candles per request. Twelve Data is accessed through `/api/twelvedata/candles` on the local server; it requests the selected interval and history range; custom ranges use start_date/end_date and are limited to 5,000 candles and keeps the key server-side. No provider is silently substituted.
 
 Candl Replay currently publishes historical candle downloads as CSV. Its published documentation describes the CSV fields, supported markets and timeframes, but this repository does not yet include a verified automated Candl Replay downloader. Therefore the app must not label Candl Replay as connected.
 
