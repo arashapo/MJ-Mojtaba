@@ -1,9 +1,9 @@
 {
   "name": "mj-mojtaba",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Persian-first historical forex chart workspace with multi-timeframe data and drawing tools",
+  "description": "Persian-first historical FX chart and data viewer with drawing tools",
   "scripts": {
     "start": "node server.js",
     "check": "node --check app.js && node --check server.js && node --check fibonacci.js && node --check electron-main.js && node --check preload.cjs && node --check playwright.config.js && node --check tests/ui/chart.spec.js",
