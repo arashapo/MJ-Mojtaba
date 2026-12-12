@@ -19,6 +19,35 @@ const instruments = {
   gbpjpy: { pair: "GBP/JPY", digits: 3 }
 };
 const cache = new Map();
+const MAX_HISTORY_DAYS = 366;
+
+function parseProviderTimestamp(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return NaN;
+  const normalized = raw.includes("T") ? raw : raw.replace(" ", "T");
+  const withZone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(normalized) ? normalized : normalized + "Z";
+  return Date.parse(withZone);
+}
+
+function aggregateCandles(rows, frame) {
+  if (!rows.length || !["2h", "1mth"].includes(frame)) return rows;
+  const groups = new Map();
+  for (const row of rows) {
+    const date = new Date(row.timestamp);
+    const bucket = frame === "2h"
+      ? Math.floor(row.timestamp / 7200000) * 7200000
+      : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+    const current = groups.get(bucket);
+    if (!current) groups.set(bucket, { ...row, timestamp: bucket });
+    else {
+      current.high = Math.max(current.high, row.high);
+      current.low = Math.min(current.low, row.low);
+      current.close = row.close;
+      current.volume = current.volume === null || row.volume === null ? null : current.volume + row.volume;
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.timestamp - b.timestamp);
+}
 const mime = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8" };
 
 function send(res, status, body) {
@@ -39,14 +68,14 @@ async function candles(url, res) {
   const instrument = (url.searchParams.get("pair") || "eurusd").toLowerCase();
   const side = (url.searchParams.get("side") || "bid").toLowerCase();
   const requestedFrame = (url.searchParams.get("timeframe") || "15m").toLowerCase();
-  const dukascopyFrames = { "1m":"m1", "5m":"m5", "15m":"m15", "30m":"m30", "1h":"h1", "4h":"h4", "1d":"d1" };
+  const dukascopyFrames = { "1m":"m1", "5m":"m5", "15m":"m15", "30m":"m30", "1h":"h1", "2h":"h1", "4h":"h4", "1d":"d1", "1mth":"d1" };
   const daysParam = url.searchParams.get("days");
   const requestedDays = daysParam === null ? 7 : Number(daysParam);
   if (!instruments[instrument]) return send(res,400,{error:"جفت‌ارز پشتیبانی نمی‌شود.",source:SOURCE});
   if (!["bid","ask"].includes(side)) return send(res,400,{error:"نوع قیمت باید Bid یا Ask باشد.",source:SOURCE});
   if (!dukascopyFrames[requestedFrame]) return send(res,400,{error:"تایم‌فریم برای Dukascopy پشتیبانی نمی‌شود.",source:SOURCE});
-  if (!Number.isInteger(requestedDays) || requestedDays < 1 || requestedDays > 14) {
-    return send(res,400,{error:"تعداد روز باید عدد صحیح بین ۱ تا ۱۴ باشد.",source:SOURCE});
+  if (!Number.isInteger(requestedDays) || requestedDays < 1 || requestedDays > MAX_HISTORY_DAYS) {
+    return send(res,400,{error:"تعداد روز باید عدد صحیح بین ۱ تا ۳۶۶ باشد.",source:SOURCE});
   }
   const days = requestedDays;
 
@@ -82,9 +111,10 @@ async function candles(url, res) {
       useCache: true,
       cacheFolderPath: process.env.MJ_CACHE_DIR || path.join(ROOT,".dukascopy-cache")
     });
-    const rows = (Array.isArray(raw) ? raw : []).map(normalizeCandle)
-      .filter(c => Number.isFinite(c.timestamp) && [c.open,c.high,c.low,c.close].every(Number.isFinite))
-      .sort((a,b) => a.timestamp - b.timestamp);
+    const rows = aggregateCandles((Array.isArray(raw) ? raw : []).map(normalizeCandle)
+      .filter(c => Number.isFinite(c.timestamp) && [c.open,c.high,c.low,c.close].every(Number.isFinite)
+        && c.high >= Math.max(c.open,c.close,c.low) && c.low <= Math.min(c.open,c.close,c.high))
+      .sort((a,b) => a.timestamp - b.timestamp), requestedFrame);
     if (!rows.length) return send(res,502,{error:"برای این بازه داده‌ای از منبع دریافت نشد.",source:SOURCE});
     const payload = {
       source: SOURCE,
@@ -126,7 +156,7 @@ async function candles(url, res) {
   }
 }
 
-const twelveIntervals = new Set(["1min","5min","15min","30min","1h","4h","1day","1week"]);
+const twelveIntervals = new Set(["1min","5min","15min","30min","1h","2h","4h","1day","1week","1month"]);
 const twelveCache = new Map();
 async function twelveDataCandles(url,res) {
   const pair=(url.searchParams.get("pair")||"EUR/USD").toUpperCase();
@@ -157,7 +187,7 @@ async function twelveDataCandles(url,res) {
     if(!Array.isArray(body.values)) return send(res,502,{error:"پاسخ Twelve Data فاقد کندل معتبر است.",source:"Twelve Data"});
     const candles=body.values.map(row=>{
       const raw=String(row.datetime||"");
-      const timestamp=Date.parse(/(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(raw)?raw:raw.replace(" ","T")+"Z");
+      const timestamp=parseProviderTimestamp(raw);
       return {timestamp,open:Number(row.open),high:Number(row.high),low:Number(row.low),close:Number(row.close),volume:row.volume==null?null:Number(row.volume)};
     }).filter(c=>Number.isFinite(c.timestamp)&&[c.open,c.high,c.low,c.close].every(Number.isFinite)).sort((a,b)=>a.timestamp-b.timestamp);
     if(!candles.length) return send(res,502,{error:"برای این نماد و تایم‌فریم کندلی دریافت نشد.",source:"Twelve Data"});
@@ -186,7 +216,7 @@ const server = http.createServer(async (req,res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   if (req.method !== "GET") { res.writeHead(405); return res.end("Method not allowed"); }
   const url = new URL(req.url,"http://127.0.0.1");
-  if (url.pathname === "/api/health") return send(res,200,{ok:true,source:SOURCE,timeframes:["1m","5m","15m","30m","1h","4h","1d"],mode:"historical"});
+  if (url.pathname === "/api/health") return send(res,200,{ok:true,source:SOURCE,timeframes:["1m","5m","15m","30m","1h","2h","4h","1d","1w","1month"],mode:"historical"});
   if (url.pathname === "/api/candles") return candles(url,res);
   if (url.pathname === "/api/twelvedata/candles") return twelveDataCandles(url,res);
   return serveStatic(url,res);
