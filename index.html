@@ -131,6 +131,7 @@
             <button class="settings-tab" data-settings-tab="scales"><span>↕</span> مقیاس‌ها</button>
             <button class="settings-tab" data-settings-tab="canvas"><span>▦</span> بوم نمودار</button>
             <button class="settings-tab" data-settings-tab="appearance"><span>◐</span> ظاهر</button>
+            <button class="settings-tab" data-settings-tab="data"><span>⌁</span> منابع داده</button>
           </nav>
           <div class="settings-pages">
             <section class="settings-page active" data-settings-page="symbol">
@@ -180,6 +181,20 @@
               <div class="color-setting"><label for="chartBgColor">پس‌زمینه نمودار</label><input type="color" id="chartBgColor" data-theme-color="chartBg"></div>
               <div class="color-setting"><label for="accentColor">رنگ تأکیدی و انتخاب‌ها</label><input type="color" id="accentColor" data-theme-color="accent"></div>
               <div class="color-setting"><label for="textColor">رنگ نوشته‌ها</label><input type="color" id="textColor" data-theme-color="text"></div>
+            </section>
+            <section class="settings-page" data-settings-page="data" hidden>
+              <h3>منابع داده تاریخی</h3>
+              <p class="settings-help">کلید Twelve Data در نسخه دسکتاپ با رمزگذاری سیستم ذخیره می‌شود و در کد صفحه یا مخزن قرار نمی‌گیرد.</p>
+              <div id="desktopKeySettings" hidden>
+                <label class="setting-row"><span><b>کلید API</b><small>فقط برای اتصال به منبع داده Twelve Data</small></span><input type="password" id="twelveDataKey" autocomplete="off" spellcheck="false" placeholder="کلید API را وارد کن" style="width:min(280px,55%);background:#111d30;color:#e8edff;border:1px solid rgba(180,198,230,.2);border-radius:7px;padding:8px"></label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="subtle-button" id="saveTwelveKey">ذخیره امن کلید</button><button type="button" class="subtle-button" id="clearTwelveKey">حذف کلید ذخیره‌شده</button></div>
+                <small id="twelveKeyStatus" class="settings-help">وضعیت کلید بررسی نشده است.</small>
+              </div>
+              <div id="browserKeySettings" hidden>
+                <p class="settings-help">در نسخه مرورگر، کلید در رابط ذخیره نمی‌شود. در همان پنجره PowerShell که سرور را اجرا می‌کنی، متغیر TWELVE_DATA_API_KEY را تنظیم کن و سرور را دوباره اجرا کن.</p>
+                <code>$env:TWELVE_DATA_API_KEY = "YOUR_API_KEY"</code>
+                <code>npm start</code>
+              </div>
             </section>
           </div>
         </div>
