@@ -82,7 +82,8 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
   }
   function showCandlData(pair){
     const rawCandles=candlCsvByPair.get(pair)||[];
-    const candles=rawCandles.length?resampleCandles(rawCandles,activeFrame):[];
+    let candles=rawCandles.length?resampleCandles(rawCandles,activeFrame):[];
+    if(historyFrom&&historyTo){const from=Date.parse(historyFrom+"T00:00:00Z"),to=Date.parse(historyTo+"T23:59:59.999Z");candles=candles.filter(row=>row.timestamp>=from&&row.timestamp<=to);}
     chartData=candles;
     updatePairNumbers();drawChart();drawVolume();drawRsi();
     $("#dataSource").textContent="Candl Replay · CSV";
