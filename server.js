@@ -62,7 +62,7 @@ async function candles(url, res) {
     days=requestedDays;to=new Date();from=new Date(to.getTime()-days*86400000);
   }
   const intervalMs={"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"2h":7200000,"4h":14400000,"1d":86400000,"1w":604800000,"1mth":2629800000}[requestedFrame];
-  if(fromParam&&toParam&&Math.ceil(days*86400000/intervalMs)>5000) return send(res,400,{error:"بازه انتخابی برای این تایم‌فریم بیش از ۵۰۰۰ کندل دارد؛ بازه کوتاه‌تری انتخاب کن.",source:SOURCE});
+  if(fromParam&&toParam&&requestedPoints>5000) return send(res,400,{error:"بازه انتخابی برای این تایم‌فریم بیش از ۵۰۰۰ کندل دارد؛ بازه کوتاه‌تری انتخاب کن.",source:SOURCE});
   const timeframe = dukascopyFrames[requestedFrame];
   const key = instrument+":"+side+":"+timeframe+":"+from.toISOString()+":"+to.toISOString();
   const cached = cache.get(key);
@@ -157,7 +157,8 @@ async function twelveDataCandles(url,res) {
   }
   if(!Number.isInteger(days)||days<1||days>MAX_HISTORY_DAYS) return send(res,400,{error:"بازه تاریخچه باید حداکثر ۳۶۶ روز باشد."});
   const intervalMs={"1min":60000,"5min":300000,"15min":900000,"30min":1800000,"1h":3600000,"2h":7200000,"4h":14400000,"1day":86400000,"1week":604800000,"1month":2629800000}[interval];
-  const outputsize=Math.max(1,Math.min(5000,Math.ceil(days*86400000/intervalMs)));
+  const requestedPoints=Math.ceil(days*86400000/intervalMs);
+  const outputsize=Math.max(1,Math.min(5000,requestedPoints));
   if(fromParam&&toParam&&Math.ceil(days*86400000/intervalMs)>5000)return send(res,400,{error:"بازه انتخابی برای این تایم‌فریم بیش از ۵۰۰۰ کندل دارد؛ بازه کوتاه‌تری انتخاب کن."});
   const apiKey=process.env.TWELVE_DATA_API_KEY;
   if(!apiKey) return send(res,503,{error:"کلید Twelve Data تنظیم نشده است.",hint:"کلید API خود را در تنظیمات برنامه یا متغیر محیطی TWELVE_DATA_API_KEY قرار بده."});
