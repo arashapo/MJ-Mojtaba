@@ -15,12 +15,17 @@ const candles = Array.from({ length: 240 }, (_, index) => {
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/candles**", route => route.fulfill({
+  page.on("pageerror", error => console.log("UI_PAGE_ERROR:", error.message));
+  page.on("console", message => { if (message.type() === "error") console.log("UI_CONSOLE_ERROR:", message.text()); });
+  page.on("requestfailed", request => console.log("UI_REQUEST_FAILED:", request.url(), request.failure()?.errorText));
+  await page.route(/\\/api\\/candles(?:\\?|$)/, route => route.fulfill({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({ source: "UI fixture", pair: "EUR/USD", timeframe: "15m", candles })
   }));
+  const dataResponse = page.waitForResponse(response => response.url().includes("/api/candles"));
   await page.goto("/");
+  await dataResponse;
   await expect.poll(() => page.locator("#price").textContent()).not.toBe("—");
 });
 
@@ -59,7 +64,7 @@ test("drawing style changes persist per currency pair", async ({ page }) => {
 
 test("Dukascopy timeframe selection requests the chosen interval", async ({ page }) => {
   let requested = "";
-  await page.route("**/api/candles**", async route => {
+  await page.route(/\\/api\\/candles(?:\\?|$)/, async route => {
     requested = route.request().url();
     await route.fulfill({
       status: 200,
