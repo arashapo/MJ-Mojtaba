@@ -423,23 +423,25 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const py = y => plot.top + y * plot.ch;
     const x1=px(d.x1), y1=py(d.y1), x2=px(d.x2 ?? d.x1), y2=py(d.y2 ?? d.y1);
     const selected = drawings.includes(d) && drawings[drawings.indexOf(d)] === selectedDrawing;
-    target.save(); target.strokeStyle=d.color||"#f2c879"; target.fillStyle=d.fillColor||d.color||"#f2c879";
+    target.save(); target.globalAlpha=Math.max(0.1,Math.min(1,Number(d.opacity??1))); target.strokeStyle=d.color||"#f2c879"; target.fillStyle=d.fillColor||d.color||"#f2c879";
     target.lineWidth=Number(d.width)||1.5; target.setLineDash(d.lineStyle==="dashed"?[7,5]:d.lineStyle==="dotted"?[2,4]:d.type==="measure"?[4,3]:[]);
     target.beginPath();
     if(d.type==="horizontal"){target.moveTo(plot.left,y1);target.lineTo(plot.rightEdge,y1);}
     else if(d.type==="vertical"){target.moveTo(x1,plot.top);target.lineTo(x1,plot.top+plot.ch);}
-    else if(d.type==="text"){target.font="12px Vazirmatn";target.fillStyle=d.color||"#f2c879";target.fillText(d.text||"متن",x1,y1);}
+    else if(d.type==="text"){target.font=(Number(d.fontSize)||12)+"px Vazirmatn";target.fillStyle=d.color||"#f2c879";target.fillText(d.text||"متن",x1,y1);}
     else if(d.type==="channel"){const off=(Number(d.offsetY)||0)*plot.ch;target.moveTo(x1,y1);target.lineTo(x2,y2);target.moveTo(x1,y1+off);target.lineTo(x2,y2+off);target.moveTo(x1,y1);target.lineTo(x1,y1+off);target.moveTo(x2,y2);target.lineTo(x2,y2+off);target.stroke();target.save();target.globalAlpha=Number(d.fillOpacity??.10);target.fillStyle=d.fillColor||d.color||"#f2c879";target.beginPath();target.moveTo(x1,y1);target.lineTo(x2,y2);target.lineTo(x2,y2+off);target.lineTo(x1,y1+off);target.closePath();target.fill();target.restore();}
     else if(d.type==="fibonacciFan"){[0,.236,.382,.5,.618,.786,1].forEach(level=>{const ey=y1+(y2-y1)*level;target.moveTo(x1,y1);target.lineTo(x2,ey);});}
     else if(d.type==="horizontalRay"){target.moveTo(x1,y1);target.lineTo(plot.rightEdge,y1);}
     else if(d.type==="trend"||d.type==="ray"||d.type==="arrow"||d.type==="measure"){
-      target.moveTo(x1,y1);target.lineTo(d.type==="ray"?plot.rightEdge:x2,d.type==="ray"?(y1+(y2-y1)*(plot.rightEdge-x1)/Math.max(1,x2-x1)):y2);
+      let lineStartX=x1,lineStartY=y1,lineEndX=d.type==="ray"?plot.rightEdge:x2,lineEndY=d.type==="ray"?(y1+(y2-y1)*(plot.rightEdge-x1)/Math.max(1,x2-x1)):y2;
+      if(d.type==="trend"&&Math.abs(x2-x1)>0.0001){const slope=(y2-y1)/(x2-x1);if(d.extendLeft){lineStartX=plot.left;lineStartY=y1+(lineStartX-x1)*slope;}if(d.extendRight){lineEndX=plot.rightEdge;lineEndY=y1+(lineEndX-x1)*slope;}}
+      target.moveTo(lineStartX,lineStartY);target.lineTo(lineEndX,lineEndY);
       if(d.type==="arrow"){const angle=Math.atan2(y2-y1,x2-x1),head=9;target.moveTo(x2,y2);target.lineTo(x2-head*Math.cos(angle-.45),y2-head*Math.sin(angle-.45));target.moveTo(x2,y2);target.lineTo(x2-head*Math.cos(angle+.45),y2-head*Math.sin(angle+.45));}
       if(d.type==="measure"){const p1=plot.hi-d.y1*(plot.hi-plot.lo),p2=plot.hi-d.y2*(plot.hi-plot.lo),delta=p2-p1,pct=p1?delta/p1*100:0;target.fillText("Δ "+delta.toFixed(plot.digits)+" ("+(pct>=0?"+":"")+pct.toFixed(2)+"%)",(x1+x2)/2,(y1+y2)/2-7);}
     } else if(d.type==="rectangle"){target.rect(x1,y1,x2-x1,y2-y1);target.save();target.globalAlpha=Number(d.fillOpacity??.10);target.fill();target.restore();target.stroke();}
     else if(d.type==="ellipse"){target.ellipse((x1+x2)/2,(y1+y2)/2,Math.max(1,Math.abs(x2-x1)/2),Math.max(1,Math.abs(y2-y1)/2),0,0,Math.PI*2);target.save();target.globalAlpha=Number(d.fillOpacity??.10);target.fill();target.restore();target.stroke();}
     else if(d.type==="fibonacci"){
-      const levels=DEFAULT_FIBONACCI_LEVELS;
+      const levels=Array.isArray(d.levels)&&d.levels.length?d.levels:DEFAULT_FIBONACCI_LEVELS;
       const labels=levels.map(level=>String(Number((level*100).toFixed(1))));
       levels.forEach((level,i)=>{
         const yy=y1+(y2-y1)*level;
@@ -484,6 +486,11 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     $("#drawingWidth").value=String(selectedDrawing.width||1.5);
     $("#drawingFillColor").value=selectedDrawing.fillColor||selectedDrawing.color||"#f2c879";$("#drawingFillOpacity").value=String(selectedDrawing.fillOpacity??.10);
     $("#drawingLineStyle").value=selectedDrawing.lineStyle||"solid";
+    $("#drawingOpacity").value=String(selectedDrawing.opacity??1);
+    $("#drawingFontSize").value=String(selectedDrawing.fontSize||12);$("#drawingFontSize").disabled=selectedDrawing.type!=="text";
+    $("#drawingFibLevels").value=(selectedDrawing.levels||DEFAULT_FIBONACCI_LEVELS).join(",");$("#drawingFibLevels").disabled=selectedDrawing.type!=="fibonacci";
+    $("#drawingExtendLeft").checked=!!selectedDrawing.extendLeft;$("#drawingExtendRight").checked=!!selectedDrawing.extendRight;
+    $("#drawingExtendLeft").disabled=selectedDrawing.type!=="trend";$("#drawingExtendRight").disabled=selectedDrawing.type!=="trend";
     $("#drawingText").value=selectedDrawing.text||"";$("#drawingText").disabled=selectedDrawing.type!=="text";
     $("#drawingVisibility").textContent=selectedDrawing.visible===false?"◎":"◉";
     $("#drawingLock").textContent=selectedDrawing.locked?"🔒":"♙";
@@ -498,6 +505,11 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#drawingFillColor").addEventListener("input",e=>updateSelectedDrawing("fillColor",e.target.value));
   $("#drawingFillOpacity").addEventListener("input",e=>updateSelectedDrawing("fillOpacity",Number(e.target.value)));
   $("#drawingLineStyle").addEventListener("change",e=>updateSelectedDrawing("lineStyle",e.target.value));
+  $("#drawingOpacity").addEventListener("input",e=>updateSelectedDrawing("opacity",Number(e.target.value)));
+  $("#drawingFontSize").addEventListener("change",e=>updateSelectedDrawing("fontSize",Math.max(8,Math.min(48,Number(e.target.value)||12))));
+  $("#drawingFibLevels").addEventListener("change",e=>{if(!selectedDrawing||selectedDrawing.type!=="fibonacci")return;const levels=e.target.value.split(",").map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=3);if(!levels.length){notify("حداقل یک نسبت معتبر بین ۰ و ۳ وارد کن.");refreshDrawingStylebar();return;}updateSelectedDrawing("levels",[...new Set(levels)].sort((a,b)=>a-b));});
+  $("#drawingExtendLeft").addEventListener("change",e=>updateSelectedDrawing("extendLeft",e.target.checked));
+  $("#drawingExtendRight").addEventListener("change",e=>updateSelectedDrawing("extendRight",e.target.checked));
   $("#drawingText").addEventListener("input",e=>{if(!selectedDrawing||selectedDrawing.type!=="text")return;selectedDrawing.text=e.target.value;persistDrawings();drawChart();});
   document.querySelectorAll("[data-drawing-color]").forEach(button=>button.addEventListener("click",()=>updateSelectedDrawing("color",button.dataset.drawingColor)));
   $("#drawingVisibility").addEventListener("click",()=>{if(selectedDrawing)updateSelectedDrawing("visible",selectedDrawing.visible===false);});
