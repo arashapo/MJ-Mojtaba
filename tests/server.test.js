@@ -97,6 +97,22 @@ test("Dukascopy validates the new 2H and monthly intervals before provider acces
     assert.doesNotMatch(body.error, /تایم‌فریم/);
   }
 });
+test("custom Dukascopy date ranges reject reversed, invalid and oversized dates", async () => {
+  const cases = [
+    "from=2026-12-12&to=2026-12-11",
+    "from=2026-02-30&to=2026-03-01",
+    "from=2024-01-01&to=2025-01-01"
+  ];
+  for (const range of cases) {
+    const response = await fetch(baseUrl + "/api/candles?pair=eurusd&" + range);
+    assert.equal(response.status, 400, range);
+  }
+});
+
+test("Twelve Data rejects reversed custom date ranges before provider access", async () => {
+  const response = await fetch(baseUrl + "/api/twelvedata/candles?pair=EUR%2FUSD&interval=1day&from=2026-12-12&to=2026-12-11");
+  assert.equal(response.status, 400);
+});
 test("Twelve Data endpoint requires a server-side API key", async () => {
   const response = await fetch(baseUrl + "/api/twelvedata/candles?pair=EUR%2FUSD&interval=15min");
   assert.equal(response.status, 503);
