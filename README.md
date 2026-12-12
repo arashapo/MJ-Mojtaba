@@ -4,6 +4,8 @@ A lightweight, Persian-first historical market chart workspace. The current buil
 
 ## Current features
 
+The repair status and remaining external dependencies are tracked in [the Persian repair tracker](docs/REPAIR_TRACKER_FA.md).
+
 - Dark glass-style responsive interface
 - Historical candlestick charts with 1m, 5m, 15m, 30m, 1H, 2H, 4H, 1D, 1W and 1M intervals
 - Candlestick, OHLC bar, line and area chart styles
@@ -26,9 +28,9 @@ A lightweight, Persian-first historical market chart workspace. The current buil
 
 Use the **Data source** selector above the chart. The watchlist on the right is rebuilt to show only the major forex pairs listed for that provider. Use its refresh control to fetch independent daily quotes for every listed pair.
 
-- **Dukascopy:** eight major pairs, Bid/Ask prices, and 1m, 5m, 15m, 30m, 1H, 4H and 1D historical intervals.
+- **Dukascopy:** eight major pairs, Bid/Ask prices, and 1m, 5m, 15m, 30m, 1H, 2H, 4H, 1D, 1W and 1M historical intervals (2H, weekly and monthly bars are aggregated from source candles).
 - **Candl Replay:** EUR/USD, GBP/USD, USD/JPY, GBP/JPY and AUD/USD. Download an OHLC CSV in UTC and use **Import CSV**. This remains a manual import, not a direct API connection.
-- **Twelve Data:** eight major pairs with 1m, 5m, 15m, 30m, 1H, 4H, 1D and 1W intervals. The local Node.js server proxies requests. The Windows app stores the API key using Windows-backed Electron safeStorage encryption; the key is never written into the browser's localStorage or GitHub.
+- **Twelve Data:** eight major pairs with 1m, 5m, 15m, 30m, 1H, 2H, 4H, 1D, 1W and 1M intervals. The local Node.js server proxies requests. The Windows app stores the API key using Windows-backed Electron safeStorage encryption; the key is never written into the browser's localStorage or GitHub.
 
 The Candl CSV importer accepts `time,open,high,low,close` columns, optional `volume`, ISO timestamps or Unix timestamps (seconds/milliseconds), UTF-8 BOM and quoted CSV cells. Higher intervals are aggregated from the imported candles when the source resolution permits it. Imported CSV remains in the current app session; re-import it after restarting the page.
 
