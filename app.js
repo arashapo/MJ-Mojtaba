@@ -1,4 +1,5 @@
 import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
+import { sma, ema, bollinger, macd } from "./indicators.js";
 
 (() => {
   const $ = (s, root = document) => root.querySelector(s);
@@ -23,6 +24,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   let panStartPriceScale = null;
   let rsiPeriod = Math.max(2,Math.min(50,Number(localStorage.getItem("mj-rsi-period")||14)));
   let currentSide = "bid";
+  let historyDays = Math.max(1,Math.min(366,Number(localStorage.getItem("mj-history-days")||7)));
   let activeSource = ["candl","twelveData"].includes(localStorage.getItem("mj-data-source")) ? localStorage.getItem("mj-data-source") : "dukascopy";
   const candlCsvByPair = new Map();
   let drawings = [];
@@ -46,7 +48,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     candl: ["EUR/USD","GBP/USD","USD/JPY","GBP/JPY","AUD/USD"],
     twelveData: ["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD","GBP/JPY"]
   };
-  const frameNames = {"1m":"۱ دقیقه","5m":"۵ دقیقه","15m":"۱۵ دقیقه","30m":"۳۰ دقیقه","1H":"۱ ساعت","4H":"۴ ساعت","1D":"روزانه","1W":"هفتگی"};
+  const frameNames = {"1m":"۱ دقیقه","5m":"۵ دقیقه","15m":"۱۵ دقیقه","30m":"۳۰ دقیقه","1H":"۱ ساعت","2H":"۲ ساعت","4H":"۴ ساعت","1D":"روزانه","1W":"هفتگی","1M":"ماهانه"};
   function notify(message) {
     toast.textContent = message;
     toast.classList.add("show");
@@ -108,8 +110,8 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     $("#dataStatus").textContent="در حال اتصال به منبع تاریخی";
     try{
       const url=source==="twelveData"
-        ? API_BASE+"/api/twelvedata/candles?pair="+encodeURIComponent(pair)+"&interval="+encodeURIComponent(({ "1m":"1min","5m":"5min","15m":"15min","30m":"30min","1H":"1h","4H":"4h","1D":"1day","1W":"1week" })[frame])
-        : API_BASE+"/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&timeframe="+encodeURIComponent(frame.toLowerCase())+"&days="+(frame==="1m"?3:7);
+        ? API_BASE+"/api/twelvedata/candles?pair="+encodeURIComponent(pair)+"&interval="+encodeURIComponent(({ "1m":"1min","5m":"5min","15m":"15min","30m":"30min","1H":"1h","2H":"2h","4H":"4h","1D":"1day","1W":"1week","1M":"1month" })[frame])
+        : API_BASE+"/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&timeframe="+encodeURIComponent(frame==="1M"?"1mth":frame.toLowerCase())+"&days="+(frame==="1M"?366:historyDays);
       const response=await fetch(url,{signal:requestController.signal,cache:"no-store"});
       const payload=await response.json();
       if(!response.ok)throw new Error(payload.hint||payload.error||"دریافت داده ناموفق بود.");
@@ -154,7 +156,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     $("#candlImportButton").hidden=activeSource!=="candl";
     $("#candlSiteLink").hidden=activeSource!=="candl";
     $("#priceSide").disabled=activeSource!=="dukascopy";
-    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{const f=button.dataset.frame;const rows=candlCsvByPair.get(activePair)||[];const base=rows.length>1?minimumCandleInterval(rows):Infinity;button.disabled=activeSource==="twelveData"?false:activeSource==="dukascopy"?!["1m","5m","15m","30m","1H","4H","1D"].includes(f):!rows.length||frameMs[f]<base;});
+    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{const f=button.dataset.frame;const rows=candlCsvByPair.get(activePair)||[];const base=rows.length>1?minimumCandleInterval(rows):Infinity;button.disabled=activeSource==="twelveData"?false:activeSource==="dukascopy"?!["1m","5m","15m","30m","1H","2H","4H","1D","1M"].includes(f):!rows.length||frameMs[f]<base;});
   }
   function parseCsvLine(line){
     const cells=[];let value="",quoted=false;
@@ -189,7 +191,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(!unique.length)throw new Error("هیچ کندل معتبر در CSV پیدا نشد.");
     return unique;
   }
-  const frameMs={"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1H":3600000,"4H":14400000,"1D":86400000,"1W":604800000};
+  const frameMs={"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1H":3600000,"2H":7200000,"4H":14400000,"1D":86400000,"1W":604800000,"1M":2629800000};
   function minimumCandleInterval(rows){
     let min=Infinity;
     for(let i=1;i<rows.length;i++){const delta=rows[i].timestamp-rows[i-1].timestamp;if(delta>0&&delta<min)min=delta;}
@@ -201,8 +203,10 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(!Number.isFinite(base)||interval<base)return rows;
     const groups=new Map();
     for(const row of rows){
+      const d=new Date(row.timestamp);
       let bucket=Math.floor(row.timestamp/interval)*interval;
-      if(frame==="1W"){const d=new Date(row.timestamp);const day=(d.getUTCDay()+6)%7;bucket=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day);}
+      if(frame==="1W"){const day=(d.getUTCDay()+6)%7;bucket=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day);}
+      if(frame==="1M")bucket=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);
       const current=groups.get(bucket);
       if(!current)groups.set(bucket,{timestamp:bucket,open:row.open,high:row.high,low:row.low,close:row.close,volume:row.volume});
       else{current.high=Math.max(current.high,row.high);current.low=Math.min(current.low,row.low);current.close=row.close;if(current.volume!==null&&row.volume!==null)current.volume+=row.volume;else current.volume=null;}
