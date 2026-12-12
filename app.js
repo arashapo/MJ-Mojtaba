@@ -417,8 +417,8 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const py = y => plot.top + y * plot.ch;
     const x1=px(d.x1), y1=py(d.y1), x2=px(d.x2 ?? d.x1), y2=py(d.y2 ?? d.y1);
     const selected = drawings.includes(d) && drawings[drawings.indexOf(d)] === selectedDrawing;
-    target.save(); target.strokeStyle=selected?"#aebaff":"#f2c879"; target.fillStyle="rgba(242,200,121,.10)";
-    target.lineWidth=selected?2.2:1.5; target.setLineDash(d.type==="measure"?[4,3]:[]);
+    target.save(); target.strokeStyle=d.color||"#f2c879"; target.fillStyle=d.fillColor||"rgba(242,200,121,.10)";
+    target.lineWidth=Number(d.width)||1.5; target.setLineDash(d.lineStyle==="dashed"?[7,5]:d.lineStyle==="dotted"?[2,4]:d.type==="measure"?[4,3]:[]);
     target.beginPath();
     if(d.type==="horizontal"){target.moveTo(plot.left,y1);target.lineTo(plot.rightEdge,y1);}
     else if(d.type==="trend"||d.type==="ray"||d.type==="measure"){
@@ -454,6 +454,28 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}
     catch(_){notify("ذخیره ترسیم‌ها در این مرورگر ممکن نشد.");}
   }
+  function refreshDrawingStylebar(){
+    const bar=$("#drawingStylebar");if(!bar)return;
+    bar.hidden=!selectedDrawing;
+    if(!selectedDrawing)return;
+    $("#drawingColor").value=selectedDrawing.color||"#f2c879";
+    $("#drawingWidth").value=String(selectedDrawing.width||1.5);
+    $("#drawingLineStyle").value=selectedDrawing.lineStyle||"solid";
+    $("#drawingVisibility").textContent=selectedDrawing.visible===false?"◎":"◉";
+    $("#drawingLock").textContent=selectedDrawing.locked?"🔒":"♙";
+    $("#drawingLock").title=selectedDrawing.locked?"بازکردن قفل":"قفل ترسیم";
+  }
+  function updateSelectedDrawing(key,value){
+    if(!selectedDrawing)return;
+    selectedDrawing[key]=value;persistDrawings();drawChart();refreshDrawingStylebar();
+  }
+  $("#drawingColor").addEventListener("input",e=>updateSelectedDrawing("color",e.target.value));
+  $("#drawingWidth").addEventListener("change",e=>updateSelectedDrawing("width",Number(e.target.value)));
+  $("#drawingLineStyle").addEventListener("change",e=>updateSelectedDrawing("lineStyle",e.target.value));
+  document.querySelectorAll("[data-drawing-color]").forEach(button=>button.addEventListener("click",()=>updateSelectedDrawing("color",button.dataset.drawingColor)));
+  $("#drawingVisibility").addEventListener("click",()=>{if(selectedDrawing)updateSelectedDrawing("visible",selectedDrawing.visible===false);});
+  $("#drawingLock").addEventListener("click",()=>{if(selectedDrawing)updateSelectedDrawing("locked",!selectedDrawing.locked);});
+  $("#drawingDelete").addEventListener("click",()=>{if(!selectedDrawing)return;drawings=drawings.filter(d=>d!==selectedDrawing);selectedDrawing=null;persistDrawings();refreshDrawingStylebar();drawChart();});
   function findDrawingAt(p){
     const rect=canvas.getBoundingClientRect(),cw=Math.max(1,rect.width-82),ch=Math.max(1,rect.height-46);
     const px=p.x*cw+12,py=p.y*ch+18;
@@ -484,7 +506,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const p=chartPoint(event);
     if(activeTool==="cursor"){
       const hit=findDrawingAt(p);
-      selectedDrawing=hit?.drawing||null;dragHandle=hit?.drawing?.locked?null:(hit?.handle||null);
+      selectedDrawing=hit?.drawing||null;dragHandle=hit?.drawing?.locked?null:(hit?.handle||null);refreshDrawingStylebar();
       if(dragHandle)canvas.setPointerCapture?.(event.pointerId);
       drawChart();return;
     }
@@ -495,24 +517,24 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       return;
     }
     if(activeTool==="horizontal"){
-      const item={type:"horizontal",x1:p.x,y1:p.y,x2:p.x,y2:p.y,visible:true,locked:false};
-      drawings.push(item);selectedDrawing=item;persistDrawings();drawChart();return;
+      const item={type:"horizontal",x1:p.x,y1:p.y,x2:p.x,y2:p.y,color:"#22c55e",width:1.5,lineStyle:"solid",visible:true,locked:false};
+      drawings.push(item);selectedDrawing=item;refreshDrawingStylebar();persistDrawings();drawChart();return;
     }
-    if(!draftPoint){draftPoint={type:activeTool,x1:p.x,y1:p.y,x2:p.x,y2:p.y};notify("نقطه دوم را روی نمودار انتخاب کن.");}
+    if(!draftPoint){draftPoint={type:activeTool,x1:p.x,y1:p.y,x2:p.x,y2:p.y,color:"#22c55e",width:1.5,lineStyle:"solid"};notify("نقطه دوم را روی نمودار انتخاب کن.");}
     else{
-      const item={...draftPoint,x2:p.x,y2:p.y,visible:true,locked:false};drawings.push(item);selectedDrawing=item;draftPoint=null;
+      const item={...draftPoint,x2:p.x,y2:p.y,visible:true,locked:false};drawings.push(item);selectedDrawing=item;draftPoint=null;refreshDrawingStylebar();
       persistDrawings();drawChart();notify("ترسیم روی نمودار ذخیره شد.");
     }
   });
   document.addEventListener("keydown",event=>{
     if(!selectedDrawing||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||""))return;
     if(event.key==="Delete"||event.key==="Backspace"){
-      drawings=drawings.filter(d=>d!==selectedDrawing);selectedDrawing=null;persistDrawings();drawChart();event.preventDefault();
+      drawings=drawings.filter(d=>d!==selectedDrawing);selectedDrawing=null;refreshDrawingStylebar();persistDrawings();drawChart();event.preventDefault();
     }else if(event.key.toLowerCase()==="h"){
       selectedDrawing.visible=selectedDrawing.visible===false;persistDrawings();drawChart();
       notify(selectedDrawing.visible?"ترسیم نمایش داده شد.":"ترسیم مخفی شد.");
     }else if(event.key.toLowerCase()==="l"){
-      selectedDrawing.locked=!selectedDrawing.locked;persistDrawings();drawChart();
+      selectedDrawing.locked=!selectedDrawing.locked;persistDrawings();refreshDrawingStylebar();drawChart();
       notify(selectedDrawing.locked?"ترسیم قفل شد.":"قفل ترسیم باز شد.");
     }
   });
