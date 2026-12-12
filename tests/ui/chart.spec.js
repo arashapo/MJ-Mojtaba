@@ -120,6 +120,7 @@ test("drawing JSON import and export work", async ({ page }) => {
     const items = JSON.parse(localStorage.getItem("mj-drawings-EUR/USD") || "[]");
     return items.at(-1)?.color;
   })).toBe("#22aa88");
+  await page.locator("#openDrawingObjects").click();
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#exportDrawings").click();
   const download = await downloadPromise;
