@@ -523,9 +523,6 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const values=visibleCandles();
     if(!values.length){ctx.fillStyle="rgba(190,203,226,.72)";ctx.font="13px Vazirmatn, sans-serif";ctx.textAlign="center";ctx.fillText("برای نمایش داده، نمای نمودار را بازنشانی کن",w/2,h/2);return;}
     const range=currentPriceRange(values),lo=range.lo,hi=range.hi,y=v=>top+(hi-v)/(hi-lo)*ch;
-    canvas.dataset.visibleCandles=String(values.length);
-    canvas.dataset.priceMin=String(lo);
-    canvas.dataset.priceMax=String(hi);
     const xStep=cw/values.length,bodyW=Math.max(2,Math.min(9,xStep*.62));
     ctx.font='10px Vazirmatn, sans-serif';ctx.textAlign="left";
     ctx.font=(chartSettings.scaleFont||10)+"px Vazirmatn, sans-serif";
@@ -750,7 +747,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(draftPoint){drawChart();return;}
     if(activeTool==="crosshair"||activeTool==="cursor")drawChart();
   });
-  canvas.addEventListener("pointerup",()=>{if(isPanning){isPanning=false;return;}if(isPricePanning){isPricePanning=false;return;}if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();notify("ترسیم ذخیره شد.");}});
+  canvas.addEventListener("pointerup",()=>{if(isPanning){isPanning=false;canvas.style.cursor="crosshair";return;}if(isPricePanning){isPricePanning=false;canvas.style.cursor="crosshair";return;}if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();notify("ترسیم ذخیره شد.");}});
   canvas.addEventListener("pointercancel",()=>{if(isPanning){isPanning=false;drawChart();}if(isPricePanning){isPricePanning=false;drawChart();}if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();drawChart();}});
   canvas.addEventListener("pointerleave",()=>{pointerPosition=null;if(activeTool==="crosshair"&&!dragHandle)drawChart();});
   canvas.addEventListener("pointerdown",event=>{
