@@ -866,7 +866,25 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
     for(let i=period+1;i<values.length;i++){const d=values[i].close-values[i-1].close;avgGain=(avgGain*(period-1)+Math.max(d,0))/period;avgLoss=(avgLoss*(period-1)+Math.max(-d,0))/period;out.push(avgLoss===0?100:100-(100/(1+avgGain/avgLoss)));}
     return out;
   }
+  function drawMacd(){
+    const el=$("#macdCanvas"),label=$("#macdValue");if(!el)return;
+    const rect=el.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+    el.width=Math.max(1,Math.round(rect.width*dpr));el.height=Math.max(1,Math.round(rect.height*dpr));
+    const g=el.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,rect.width,rect.height);
+    if(!chartData.length){label.textContent="—";return;}
+    const end=Math.max(0,chartData.length-chartOffset),start=Math.max(0,end-visibleCount);
+    const result=macd(chartData.slice(0,end)),line=result.line.slice(start,end),signal=result.signal.slice(start,end),hist=result.histogram.slice(start,end);
+    const valid=[...line,...signal,...hist].filter(Number.isFinite);
+    if(!valid.length){label.textContent="—";return;}
+    const last=line.filter(Number.isFinite).at(-1);label.textContent=Number.isFinite(last)?last.toFixed(6):"—";
+    const max=Math.max(...valid.map(Math.abs),1e-9),mid=rect.height/2,scale=(rect.height*.42)/max,step=rect.width/Math.max(1,hist.length);
+    g.strokeStyle="rgba(145,165,211,.3)";g.beginPath();g.moveTo(0,mid);g.lineTo(rect.width,mid);g.stroke();
+    hist.forEach((value,index)=>{if(!Number.isFinite(value))return;g.fillStyle=value>=0?"rgba(67,224,176,.65)":"rgba(255,130,152,.65)";const height=Math.max(1,Math.abs(value)*scale);g.fillRect(index*step+step*.18,value>=0?mid-height:mid,Math.max(1,step*.64),height);});
+    const drawLine=(series,color)=>{g.beginPath();g.strokeStyle=color;g.lineWidth=1.4;let started=false;series.forEach((value,index)=>{if(!Number.isFinite(value))return;const x=index*step+step/2,y=mid-value*scale;if(!started){g.moveTo(x,y);started=true;}else g.lineTo(x,y);});if(started)g.stroke();};
+    drawLine(line,"#91a5ff");drawLine(signal,"#f5c66b");
+  }
   function drawRsi(){
+    drawMacd();
     const el=$("#rsiCanvas"),label=$("#rsiValue");if(!el)return;const rect=el.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
     el.width=Math.max(1,Math.round(rect.width*dpr));el.height=Math.max(1,Math.round(rect.height*dpr));
     const c=el.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,rect.width,rect.height);
