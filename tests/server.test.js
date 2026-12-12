@@ -22,7 +22,7 @@ before(async () => {
   baseUrl = "http://127.0.0.1:" + port;
   child = spawn(process.execPath, ["server.js"], {
     cwd: process.cwd(),
-    env: { ...process.env, PORT: String(port) },
+    env: { ...process.env, PORT: String(port), TWELVE_DATA_API_KEY: "" },
     stdio: "ignore"
   });
 
@@ -75,4 +75,15 @@ test("GBP/JPY is accepted by server-side pair validation", async () => {
   assert.equal(response.status, 400);
   assert.match(body.error, /روز/);
   assert.doesNotMatch(body.error, /پشتیبانی نمی‌شود/);
+});
+
+test("Twelve Data endpoint requires a server-side API key", async () => {
+  const response = await fetch(baseUrl + "/api/twelvedata/candles?pair=EUR%2FUSD&interval=15min");
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.match(body.error, /کلید Twelve Data/);
+});
+test("Twelve Data endpoint validates timeframe before provider access", async () => {
+  const response = await fetch(baseUrl + "/api/twelvedata/candles?pair=EUR%2FUSD&interval=unsupported");
+  assert.equal(response.status, 400);
 });
