@@ -64,7 +64,7 @@ test("drawing style changes persist per currency pair", async ({ page }) => {
 
 test("Dukascopy timeframe selection requests the chosen interval", async ({ page }) => {
   let requested = "";
-  await page.route(/\\/api\\/candles(?:\\?|$)/, async route => {
+  await page.route("**/api/candles**", async route => {
     requested = route.request().url();
     await route.fulfill({
       status: 200,
