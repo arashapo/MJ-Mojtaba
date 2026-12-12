@@ -79,7 +79,7 @@ async function candles(url, res) {
       retryOnEmpty: true,
       failAfterRetryCount: true,
       useCache: true,
-      cacheFolderPath: path.join(ROOT,".dukascopy-cache")
+      cacheFolderPath: process.env.MJ_CACHE_DIR || path.join(ROOT,".dukascopy-cache")
     });
     const rows = (Array.isArray(raw) ? raw : []).map(normalizeCandle)
       .filter(c => Number.isFinite(c.timestamp) && [c.open,c.high,c.low,c.close].every(Number.isFinite))
@@ -185,7 +185,7 @@ const server = http.createServer(async (req,res) => {
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   if (req.method !== "GET") { res.writeHead(405); return res.end("Method not allowed"); }
   const url = new URL(req.url,"http://127.0.0.1");
-  if (url.pathname === "/api/health") return send(res,200,{ok:true,source:SOURCE,timeframe:"M15",mode:"historical"});
+  if (url.pathname === "/api/health") return send(res,200,{ok:true,source:SOURCE,timeframes:["1m","5m","15m","30m","1h","4h","1d"],mode:"historical"});
   if (url.pathname === "/api/candles") return candles(url,res);
   if (url.pathname === "/api/twelvedata/candles") return twelveDataCandles(url,res);
   return serveStatic(url,res);
