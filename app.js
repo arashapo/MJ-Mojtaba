@@ -846,10 +846,13 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const el=$("#rsiCanvas"),label=$("#rsiValue");if(!el)return;const rect=el.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
     el.width=Math.max(1,Math.round(rect.width*dpr));el.height=Math.max(1,Math.round(rect.height*dpr));
     const c=el.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,rect.width,rect.height);
-    const values=calculateRsi(chartData.slice(-Math.max(180,visibleCount)),rsiPeriod),valid=values.filter(Number.isFinite);
+    const end=Math.max(0,chartData.length-chartOffset),start=Math.max(0,end-visibleCount);
+    const lookbackStart=Math.max(0,start-rsiPeriod*5);
+    const values=calculateRsi(chartData.slice(lookbackStart,end),rsiPeriod);
+    const visibleStart=start-lookbackStart,visibleValues=values.slice(visibleStart),valid=visibleValues.filter(Number.isFinite);
     if(!valid.length){label.textContent="—";return;}label.textContent=valid[valid.length-1].toFixed(2);
     c.strokeStyle="rgba(145,165,255,.85)";c.lineWidth=1.5;c.beginPath();let started=false;
-    values.forEach((v,i)=>{if(!Number.isFinite(v))return;const x=(i/(values.length-1))*rect.width,y=4+((100-v)/100)*(rect.height-8);if(!started){c.moveTo(x,y);started=true;}else c.lineTo(x,y);});c.stroke();
+    visibleValues.forEach((v,i)=>{if(!Number.isFinite(v))return;const x=(i/Math.max(1,visibleValues.length-1))*rect.width,y=4+((100-v)/100)*(rect.height-8);if(!started){c.moveTo(x,y);started=true;}else c.lineTo(x,y);});c.stroke();
     [30,70].forEach(level=>{const y=4+((100-level)/100)*(rect.height-8);c.strokeStyle="rgba(151,174,211,.18)";c.setLineDash([3,3]);c.beginPath();c.moveTo(0,y);c.lineTo(rect.width,y);c.stroke();c.setLineDash([]);});
   }
   drawVolume();
