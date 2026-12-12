@@ -109,6 +109,12 @@ test("custom Dukascopy date ranges reject reversed, invalid and oversized dates"
   }
 });
 
+test("custom minute-level date ranges are capped at 5,000 candles", async () => {
+  const dukascopy = await fetch(baseUrl + "/api/candles?pair=eurusd&timeframe=1m&from=2026-01-01&to=2026-01-31");
+  assert.equal(dukascopy.status, 400);
+  const twelve = await fetch(baseUrl + "/api/twelvedata/candles?pair=EUR%2FUSD&interval=1min&from=2026-01-01&to=2026-01-31");
+  assert.equal(twelve.status, 400);
+});
 test("Twelve Data rejects reversed custom date ranges before provider access", async () => {
   const response = await fetch(baseUrl + "/api/twelvedata/candles?pair=EUR%2FUSD&interval=1day&from=2026-12-12&to=2026-12-11");
   assert.equal(response.status, 400);
