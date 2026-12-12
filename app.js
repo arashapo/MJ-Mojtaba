@@ -484,7 +484,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   }
   function priceToChartY(price,plot){return plot.top+(plot.hi-price)/(plot.hi-plot.lo)*plot.ch;}
   function drawingPoint(d,plot,which){
-    const suffix=which===1?"1":"2",time=d["time"+suffix],price=d["price"+suffix];
+    const suffix=which===1?"1":which===2?"2":"3",time=d["time"+suffix],price=d["price"+suffix];
     if(Number.isFinite(time)&&Number.isFinite(price))return {x:timeToChartX(time,plot),y:priceToChartY(price,plot)};
     return {x:plot.left+(d["x"+suffix]??d.x1)*plot.cw,y:plot.top+(d["y"+suffix]??d.y1)*plot.ch};
   }
@@ -497,9 +497,9 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const a=capture(p1),b=capture(p2||p1);
     d.time1=a.time;d.price1=a.price;d.time2=b.time;d.price2=b.price;
     if(p3){
-      const c=capture(p3),ratio=Math.abs(p2.x-p1.x)<.0001?0:(p3.x-p1.x)/(p2.x-p1.x);
-      const basePrice=a.price+(b.price-a.price)*ratio;
-      d.offsetPrice=c.price-basePrice;
+      const c=capture(p3);
+      if(d.type==="fibonacciExtension"){d.time3=c.time;d.price3=c.price;}
+      else{const ratio=Math.abs(p2.x-p1.x)<.0001?0:(p3.x-p1.x)/(p2.x-p1.x);const basePrice=a.price+(b.price-a.price)*ratio;d.offsetPrice=c.price-basePrice;}
     }
   }
   function drawChart(){
@@ -540,6 +540,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const p1=drawingPoint(d,plot,1),p2=drawingPoint(d,plot,2);
     const x1=p1.x,y1=p1.y,x2=p2.x,y2=p2.y;
     const selected = drawings.includes(d) && drawings[drawings.indexOf(d)] === selectedDrawing;
+    const p3=d.type==="fibonacciExtension"?drawingPoint(d,plot,3):null;
     target.save(); target.globalAlpha=Math.max(0.1,Math.min(1,Number(d.opacity??1))); target.strokeStyle=d.color||"#f2c879"; target.fillStyle=d.fillColor||d.color||"#f2c879";
     target.lineWidth=Number(d.width)||1.5; target.setLineDash(d.lineStyle==="dashed"?[7,5]:d.lineStyle==="dotted"?[2,4]:d.type==="measure"?[4,3]:[]);
     target.beginPath();
@@ -557,6 +558,10 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       if(d.type==="measure"){const p1=plot.hi-d.y1*(plot.hi-plot.lo),p2=plot.hi-d.y2*(plot.hi-plot.lo),delta=p2-p1,pct=p1?delta/p1*100:0;target.fillText("Δ "+delta.toFixed(plot.digits)+" ("+(pct>=0?"+":"")+pct.toFixed(2)+"%)",(x1+x2)/2,(y1+y2)/2-7);}
     } else if(d.type==="rectangle"){target.rect(x1,y1,x2-x1,y2-y1);target.save();target.globalAlpha=Number(d.fillOpacity??.10);target.fill();target.restore();target.stroke();}
     else if(d.type==="ellipse"){target.ellipse((x1+x2)/2,(y1+y2)/2,Math.max(1,Math.abs(x2-x1)/2),Math.max(1,Math.abs(y2-y1)/2),0,0,Math.PI*2);target.save();target.globalAlpha=Number(d.fillOpacity??.10);target.fill();target.restore();target.stroke();}
+    else if(d.type==="fibonacciExtension"){
+      const levels=Array.isArray(d.levels)&&d.levels.length?d.levels:[0,.618,1,1.272,1.618,2,2.618];
+      levels.forEach(level=>{const price=d.price3+(d.price2-d.price1)*level,yy=priceToChartY(price,plot);target.moveTo(p3.x,yy);target.lineTo(plot.rightEdge,yy);target.fillText((level*100).toFixed(1)+"% · "+price.toFixed(plot.digits),p3.x+4,yy-3);});
+    }
     else if(d.type==="fibonacci"){
       const levels=Array.isArray(d.levels)&&d.levels.length?d.levels:DEFAULT_FIBONACCI_LEVELS;
       const labels=levels.map(level=>String(Number((level*100).toFixed(1))));
@@ -571,7 +576,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     target.stroke();
     if(selected&&!d.locked){
       target.setLineDash([]);target.fillStyle="#dce4ff";target.strokeStyle="#657bd5";target.lineWidth=1;
-      [[x1,y1],[x2,y2]].forEach(([hx,hy])=>{target.beginPath();target.arc(hx,hy,4,0,Math.PI*2);target.fill();target.stroke();});
+      [[x1,y1],[x2,y2],...(p3?[[p3.x,p3.y]]:[])].forEach(([hx,hy])=>{target.beginPath();target.arc(hx,hy,4,0,Math.PI*2);target.fill();target.stroke();});
     }
     target.restore();
   }
@@ -590,7 +595,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   function refreshDrawingObjectList(){
     const holder=$("#drawingObjectList");if(!holder)return;
     if(!drawings.length){holder.innerHTML='<div class="drawing-object-empty">هنوز ترسیمی وجود ندارد.</div>';return;}
-    holder.innerHTML=drawings.map((d,i)=>'<button type="button" class="drawing-object-row'+(d===selectedDrawing?' active':'')+'" data-drawing-index="'+i+'"><i class="drawing-object-dot" style="background:'+(/^#[0-9a-f]{6}$/i.test(d.color||"")?d.color:"#f2c879")+'"></i><span>'+({trend:"خط روند",horizontal:"خط افقی",vertical:"خط عمودی",horizontalRay:"نیم‌خط افقی",ray:"نیم‌خط",arrow:"پیکان",rectangle:"مستطیل",ellipse:"بیضی",channel:"کانال",fibonacciFan:"فیبوناچی فن",text:"متن",fibonacci:"فیبوناچی",measure:"اندازه‌گیری"}[d.type]||"ترسیم")+(d.visible===false?" · مخفی":"")+(d.locked?" · قفل":"")+"</span></button>").join("");
+    holder.innerHTML=drawings.map((d,i)=>'<button type="button" class="drawing-object-row'+(d===selectedDrawing?' active':'')+'" data-drawing-index="'+i+'"><i class="drawing-object-dot" style="background:'+(/^#[0-9a-f]{6}$/i.test(d.color||"")?d.color:"#f2c879")+'"></i><span>'+({trend:"خط روند",horizontal:"خط افقی",vertical:"خط عمودی",horizontalRay:"نیم‌خط افقی",ray:"نیم‌خط",arrow:"پیکان",rectangle:"مستطیل",ellipse:"بیضی",channel:"کانال",fibonacciFan:"فیبوناچی فن",text:"متن",fibonacci:"فیبوناچی بازگشتی",fibonacciExtension:"فیبوناچی امتدادی",measure:"اندازه‌گیری"}[d.type]||"ترسیم")+(d.visible===false?" · مخفی":"")+(d.locked?" · قفل":"")+"</span></button>").join("");
   }
   $("#drawingObjectList").addEventListener("click",event=>{const button=event.target.closest("[data-drawing-index]");if(!button)return;selectedDrawing=drawings[Number(button.dataset.drawingIndex)]||null;refreshDrawingStylebar();drawChart();});
   $("#closeDrawingObjects").addEventListener("click",()=>$("#drawingObjectPanel").hidden=true);
@@ -605,7 +610,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     $("#drawingLineStyle").value=selectedDrawing.lineStyle||"solid";
     $("#drawingOpacity").value=String(selectedDrawing.opacity??1);
     $("#drawingFontSize").value=String(selectedDrawing.fontSize||12);$("#drawingFontSize").disabled=selectedDrawing.type!=="text";
-    $("#drawingFibLevels").value=(selectedDrawing.levels||DEFAULT_FIBONACCI_LEVELS).join(",");$("#drawingFibLevels").disabled=selectedDrawing.type!=="fibonacci";
+    $("#drawingFibLevels").value=(selectedDrawing.levels||(selectedDrawing.type==="fibonacciExtension"?[0,.618,1,1.272,1.618,2,2.618]:DEFAULT_FIBONACCI_LEVELS)).join(",");$("#drawingFibLevels").disabled=!(selectedDrawing.type==="fibonacci"||selectedDrawing.type==="fibonacciExtension");
     $("#drawingExtendLeft").checked=!!selectedDrawing.extendLeft;$("#drawingExtendRight").checked=!!selectedDrawing.extendRight;
     $("#drawingExtendLeft").disabled=selectedDrawing.type!=="trend";$("#drawingExtendRight").disabled=selectedDrawing.type!=="trend";
     $("#drawingText").value=selectedDrawing.text||"";$("#drawingText").disabled=selectedDrawing.type!=="text";
@@ -624,7 +629,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#drawingLineStyle").addEventListener("change",e=>updateSelectedDrawing("lineStyle",e.target.value));
   $("#drawingOpacity").addEventListener("input",e=>updateSelectedDrawing("opacity",Number(e.target.value)));
   $("#drawingFontSize").addEventListener("change",e=>updateSelectedDrawing("fontSize",Math.max(8,Math.min(48,Number(e.target.value)||12))));
-  $("#drawingFibLevels").addEventListener("change",e=>{if(!selectedDrawing||selectedDrawing.type!=="fibonacci")return;const levels=e.target.value.split(",").map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=3);if(!levels.length){notify("حداقل یک نسبت معتبر بین ۰ و ۳ وارد کن.");refreshDrawingStylebar();return;}updateSelectedDrawing("levels",[...new Set(levels)].sort((a,b)=>a-b));});
+  $("#drawingFibLevels").addEventListener("change",e=>{if(!selectedDrawing||!(selectedDrawing.type==="fibonacci"||selectedDrawing.type==="fibonacciExtension"))return;const levels=e.target.value.split(",").map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=3);if(!levels.length){notify("حداقل یک نسبت معتبر بین ۰ و ۳ وارد کن.");refreshDrawingStylebar();return;}updateSelectedDrawing("levels",[...new Set(levels)].sort((a,b)=>a-b));});
   $("#drawingExtendLeft").addEventListener("change",e=>updateSelectedDrawing("extendLeft",e.target.checked));
   $("#drawingExtendRight").addEventListener("change",e=>updateSelectedDrawing("extendRight",e.target.checked));
   $("#drawingText").addEventListener("input",e=>{if(!selectedDrawing||selectedDrawing.type!=="text")return;selectedDrawing.text=e.target.value;persistDrawings();drawChart();});
@@ -645,7 +650,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     drawings.forEach(d=>{
       if(d.visible===false)return;
       const a=drawingPoint(d,plot,1),b=drawingPoint(d,plot,2),x1=a.x,y1=a.y,x2=b.x,y2=b.y;
-      for(const [handle,x,y] of [["start",x1,y1],["end",x2,y2]]){
+      for(const [handle,x,y] of [["start",x1,y1],["end",x2,y2],...(d.type==="fibonacciExtension"?[["third",drawingPoint(d,plot,3).x,drawingPoint(d,plot,3).y]]:[])]){
         const distance=Math.hypot(px-x,py-y);
         if(distance<bestDistance){best={drawing:d,handle};bestDistance=distance;}
       }
@@ -665,6 +670,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       }else if(d.type==="text")segments.push([x1-5,y1-12,x1+55,y1-12]);
       else if(d.type==="trend"||d.type==="arrow"||d.type==="measure")segments.push([x1,y1,x2,y2]);
       else if(d.type==="rectangle"||d.type==="ellipse")segments.push([x1,y1,x2,y1],[x2,y1,x2,y2],[x2,y2,x1,y2],[x1,y2,x1,y1]);
+      else if(d.type==="fibonacciExtension"){const p3=drawingPoint(d,plot,3),levels=Array.isArray(d.levels)&&d.levels.length?d.levels:[0,.618,1,1.272,1.618,2,2.618];levels.forEach(level=>{const yy=priceToChartY(d.price3+(d.price2-d.price1)*level,plot);segments.push([p3.x,yy,plot.rightEdge,yy]);});}
       else if(d.type==="fibonacci"){
         const levels=Array.isArray(d.levels)&&d.levels.length?d.levels:DEFAULT_FIBONACCI_LEVELS;
         levels.forEach(level=>{const yy=y1+(y2-y1)*level;segments.push([Math.min(x1,x2),yy,Math.max(x1,x2),yy]);});
@@ -678,9 +684,9 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(isPanning){const rect=canvas.getBoundingClientRect(),barWidth=Math.max(1,(rect.width-82)/visibleCount);chartOffset=Math.max(0,Math.min(chartData.length-visibleCount,panStartOffset+Math.round((panStartX-event.clientX)/barWidth)));drawChart();return;}
     if(dragHandle&&selectedDrawing){
       const p=chartPoint(event);
-      if(dragHandle==="move"&&dragLastPoint){const dx=p.x-dragLastPoint.x,dy=p.y-dragLastPoint.y,oldX2=selectedDrawing.x2??selectedDrawing.x1,oldY2=selectedDrawing.y2??selectedDrawing.y1;selectedDrawing.x1+=dx;selectedDrawing.y1+=dy;selectedDrawing.x2=oldX2+dx;selectedDrawing.y2=oldY2+dy;}
-      else{const prefix=dragHandle==="start"?"1":"2";selectedDrawing["x"+prefix]=p.x;selectedDrawing["y"+prefix]=p.y;}
-      attachDrawingAnchors(selectedDrawing,{x:selectedDrawing.x1,y:selectedDrawing.y1},{x:selectedDrawing.x2??selectedDrawing.x1,y:selectedDrawing.y2??selectedDrawing.y1});
+      if(dragHandle==="move"&&dragLastPoint){const dx=p.x-dragLastPoint.x,dy=p.y-dragLastPoint.y,oldX2=selectedDrawing.x2??selectedDrawing.x1,oldY2=selectedDrawing.y2??selectedDrawing.y1;selectedDrawing.x1+=dx;selectedDrawing.y1+=dy;selectedDrawing.x2=oldX2+dx;selectedDrawing.y2=oldY2+dy;if(selectedDrawing.type==="fibonacciExtension"){selectedDrawing.x3+=dx;selectedDrawing.y3+=dy;}}
+      else{const prefix=dragHandle==="start"?"1":dragHandle==="third"?"3":"2";selectedDrawing["x"+prefix]=p.x;selectedDrawing["y"+prefix]=p.y;}
+      attachDrawingAnchors(selectedDrawing,{x:selectedDrawing.x1,y:selectedDrawing.y1},{x:selectedDrawing.x2??selectedDrawing.x1,y:selectedDrawing.y2??selectedDrawing.y1},selectedDrawing.type==="fibonacciExtension"?{x:selectedDrawing.x3,y:selectedDrawing.y3}:null);
       dragLastPoint=p;drawChart();return;
     }
     if(draftPoint){drawChart();return;}
@@ -696,7 +702,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(activeTool==="cursor"){
       const hit=findDrawingAt(p);
       selectedDrawing=hit?.drawing||null;
-      if(selectedDrawing){const plot=currentDrawingPlot(),p1=drawingPoint(selectedDrawing,plot,1),p2=drawingPoint(selectedDrawing,plot,2);selectedDrawing.x1=(p1.x-plot.left)/plot.cw;selectedDrawing.y1=(p1.y-plot.top)/plot.ch;selectedDrawing.x2=(p2.x-plot.left)/plot.cw;selectedDrawing.y2=(p2.y-plot.top)/plot.ch;}
+      if(selectedDrawing){const plot=currentDrawingPlot(),p1=drawingPoint(selectedDrawing,plot,1),p2=drawingPoint(selectedDrawing,plot,2);selectedDrawing.x1=(p1.x-plot.left)/plot.cw;selectedDrawing.y1=(p1.y-plot.top)/plot.ch;selectedDrawing.x2=(p2.x-plot.left)/plot.cw;selectedDrawing.y2=(p2.y-plot.top)/plot.ch;if(selectedDrawing.type==="fibonacciExtension"){const p3=drawingPoint(selectedDrawing,plot,3);selectedDrawing.x3=(p3.x-plot.left)/plot.cw;selectedDrawing.y3=(p3.y-plot.top)/plot.ch;}}
       dragHandle=hit?.drawing?.locked?null:(hit?(hit.handle||"move"):null);dragLastPoint=hit?p:null;refreshDrawingStylebar();
       if(dragHandle)canvas.setPointerCapture?.(event.pointerId);
       drawChart();return;
@@ -712,9 +718,9 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       attachDrawingAnchors(item,p,p);drawings.push(item);selectedDrawing=item;refreshDrawingStylebar();persistDrawings();drawChart();return;
     }
     if(!draftPoint){draftPoint={type:activeTool,x1:p.x,y1:p.y,x2:p.x,y2:p.y,color:"#22c55e",width:1.5,lineStyle:"solid"};notify("نقطه دوم را روی نمودار انتخاب کن.");}
-    else if(activeTool==="channel"&&draftPoint.type==="channel"&&!draftPoint.secondPoint){draftPoint.x2=p.x;draftPoint.y2=p.y;draftPoint.secondPoint=true;notify("نقطه سوم را برای تعیین عرض کانال انتخاب کن.");drawChart();}
+    else if((activeTool==="channel"||activeTool==="fibonacciExtension")&&draftPoint.type===activeTool&&!draftPoint.secondPoint){draftPoint.x2=p.x;draftPoint.y2=p.y;draftPoint.secondPoint=true;notify(activeTool==="channel"?"نقطه سوم را برای تعیین عرض کانال انتخاب کن.":"نقطه سوم را برای مبدا امتداد فیبوناچی انتخاب کن.");drawChart();}
     else{
-      const item={...draftPoint,x2:draftPoint.type==="channel"?draftPoint.x2:p.x,y2:draftPoint.type==="channel"?draftPoint.y2:p.y,offsetY:draftPoint.type==="channel"?p.y-(draftPoint.y1+(draftPoint.y2-draftPoint.y1)*((p.x-draftPoint.x1)/(Math.abs(draftPoint.x2-draftPoint.x1)<.0001?.0001:draftPoint.x2-draftPoint.x1))):0,visible:true,locked:false};delete item.secondPoint;attachDrawingAnchors(item,{x:item.x1,y:item.y1},{x:item.x2,y:item.y2},item.type==="channel"?p:null);drawings.push(item);selectedDrawing=item;draftPoint=null;refreshDrawingStylebar();
+      const item={...draftPoint,x2:draftPoint.type==="channel"||draftPoint.type==="fibonacciExtension"?draftPoint.x2:p.x,y2:draftPoint.type==="channel"||draftPoint.type==="fibonacciExtension"?draftPoint.y2:p.y,x3:draftPoint.type==="fibonacciExtension"?p.x:undefined,y3:draftPoint.type==="fibonacciExtension"?p.y:undefined,offsetY:draftPoint.type==="channel"?p.y-(draftPoint.y1+(draftPoint.y2-draftPoint.y1)*((p.x-draftPoint.x1)/(Math.abs(draftPoint.x2-draftPoint.x1)<.0001?.0001:draftPoint.x2-draftPoint.x1))):0,visible:true,locked:false};delete item.secondPoint;attachDrawingAnchors(item,{x:item.x1,y:item.y1},{x:item.x2,y:item.y2},item.type==="channel"||item.type==="fibonacciExtension"?p:null);drawings.push(item);selectedDrawing=item;draftPoint=null;refreshDrawingStylebar();
       persistDrawings();drawChart();notify("ترسیم روی نمودار ذخیره شد.");
     }
   });
