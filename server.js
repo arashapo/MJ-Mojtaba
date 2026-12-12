@@ -61,6 +61,8 @@ async function candles(url, res) {
     if(!Number.isInteger(requestedDays)||requestedDays<1||requestedDays>MAX_HISTORY_DAYS) return send(res,400,{error:"تعداد روز باید عدد صحیح بین ۱ تا ۳۶۶ باشد.",source:SOURCE});
     days=requestedDays;to=new Date();from=new Date(to.getTime()-days*86400000);
   }
+  const intervalMs={"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"2h":7200000,"4h":14400000,"1d":86400000,"1w":604800000,"1mth":2629800000}[requestedFrame];
+  if(fromParam&&toParam&&Math.ceil(days*86400000/intervalMs)>5000) return send(res,400,{error:"بازه انتخابی برای این تایم‌فریم بیش از ۵۰۰۰ کندل دارد؛ بازه کوتاه‌تری انتخاب کن.",source:SOURCE});
   const timeframe = dukascopyFrames[requestedFrame];
   const key = instrument+":"+side+":"+timeframe+":"+from.toISOString()+":"+to.toISOString();
   const cached = cache.get(key);
