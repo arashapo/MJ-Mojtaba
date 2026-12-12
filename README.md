@@ -5,14 +5,14 @@ A lightweight, Persian-first historical market chart workspace. The current buil
 ## Current features
 
 - Dark glass-style responsive interface
-- Historical candlestick charts with 1m, 5m, 15m, 30m, 1H, 4H and 1D Dukascopy intervals; Twelve Data also supports 1W
+- Historical candlestick charts with 1m, 5m, 15m, 30m, 1H, 2H, 4H, 1D and 1M intervals; Twelve Data also supports 1W
 - Candlestick, OHLC bar, line and area chart styles
-- Zoom controls, mouse-wheel zoom and Space+drag chart panning
+- Zoom controls, independent mouse-wheel X/Y zoom, horizontal and vertical panning, and a selectable history range up to one year
 - Eight major currency pairs: EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD, NZD/USD and GBP/JPY
 - Bid / Ask selection
 - Data-source label, connection status and UTC timestamp
 - Volume display when the source provides volume
-- RSI (14), calculated from the candles currently loaded
+- RSI (14), SMA (20), EMA (20), Bollinger Bands and MACD (12, 26, 9), calculated from loaded candles
 - Drawing tools: crosshair, trend line, horizontal/vertical lines, rays, arrow, rectangle, ellipse, parallel channel, Fibonacci retracement/fan/extension, text, measure and erase
 - Per-object drawing controls: line color, width, style, fill color/opacity, text, visibility, lock and delete
 - Drawing persistence per pair with timestamp/price anchors, plus JSON import/export
@@ -24,7 +24,7 @@ A lightweight, Persian-first historical market chart workspace. The current buil
 
 ## Selecting a data provider and currency pair
 
-Use the **Data source** selector above the chart. The watchlist on the right is rebuilt to show only the major forex pairs listed for that provider.
+Use the **Data source** selector above the chart. The watchlist on the right is rebuilt to show only the major forex pairs listed for that provider. Use its refresh control to fetch independent daily quotes for every listed pair.
 
 - **Dukascopy:** eight major pairs, Bid/Ask prices, and 1m, 5m, 15m, 30m, 1H, 4H and 1D historical intervals.
 - **Candl Replay:** EUR/USD, GBP/USD, USD/JPY, GBP/JPY and AUD/USD. Download an OHLC CSV in UTC and use **Import CSV**. This remains a manual import, not a direct API connection.
@@ -45,7 +45,7 @@ Restart the server after changing the key. In the Windows EXE, open Settings →
 
 ## Data source
 
-The automatic Dukascopy source uses `dukascopy-node` and requests the selected supported interval; the default history range is seven days (three days for M1). Twelve Data is accessed through `/api/twelvedata/candles` on the local server; it requests the selected interval and keeps the key server-side. No provider is silently substituted.
+The automatic Dukascopy source uses `dukascopy-node`; its supported intervals include 2H and 1M aggregated from H1 and D1 data. The history range can be selected up to 366 days (M1 requests use the selected range). Twelve Data is accessed through `/api/twelvedata/candles` on the local server; it requests the selected interval and history range (up to 5,000 candles) and keeps the key server-side. No provider is silently substituted.
 
 Candl Replay currently publishes historical candle downloads as CSV. Its published documentation describes the CSV fields, supported markets and timeframes, but this repository does not yet include a verified automated Candl Replay downloader. Therefore the app must not label Candl Replay as connected.
 
