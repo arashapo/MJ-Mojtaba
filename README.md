@@ -8,7 +8,7 @@ A lightweight, Persian-first historical market chart workspace. The current buil
 - Historical candlestick charts with 1m, 5m, 15m, 30m, 1H, 4H and 1D Dukascopy intervals; Twelve Data also supports 1W
 - Candlestick, OHLC bar, line and area chart styles
 - Zoom controls, mouse-wheel zoom and Space+drag chart panning
-- Seven major currency pairs: EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD and NZD/USD
+- Eight major currency pairs: EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD, NZD/USD and GBP/JPY
 - Bid / Ask selection
 - Data-source label, connection status and UTC timestamp
 - Volume display when the source provides volume
@@ -51,7 +51,7 @@ Candl Replay currently publishes historical candle downloads as CSV. Its publish
 
 ## Run on Windows 11
 
-1. Install Node.js 20 or newer.
+1. Install Node.js 22.12 or newer (required by the desktop build tools).
 2. Download or clone this repository.
 3. Open PowerShell in the project folder.
 4. Run:
