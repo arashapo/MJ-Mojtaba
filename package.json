@@ -9,7 +9,7 @@
     "check": "node --check app.js && node --check server.js && node --check fibonacci.js && node --check electron-main.js && node --check preload.cjs && node --check playwright.config.js && node --check tests/ui/chart.spec.js",
     "test": "npm run check && node --test",
     "test:ui": "playwright test",
-    "dist:win": "electron-builder --win nsis portable --x64"
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never"
   },
   "engines": {
     "node": ">=22.12.0"
