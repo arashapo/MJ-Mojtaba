@@ -583,7 +583,13 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
     if(!chartData.length){ctx.fillStyle="rgba(190,203,226,.72)";ctx.font='13px Vazirmatn, sans-serif';ctx.textAlign="center";ctx.fillText("برای نمایش نمودار M15، اتصال داده را برقرار کن",w/2,h/2);return;}
     const values=visibleCandles();
     if(!values.length){ctx.fillStyle="rgba(190,203,226,.72)";ctx.font="13px Vazirmatn, sans-serif";ctx.textAlign="center";ctx.fillText("برای نمایش داده، نمای نمودار را بازنشانی کن",w/2,h/2);return;}
-    const range=currentPriceRange(values),lo=range.lo,hi=range.hi,y=v=>top+(hi-v)/(hi-lo)*ch;
+    const range=currentPriceRange(values);let lo=range.lo,hi=range.hi;
+    if(indicatorSettings.bollinger&&!priceScale){
+      const end=Math.max(0,chartData.length-chartOffset),start=Math.max(0,end-values.length);
+      const bands=bollinger(chartData.slice(0,end),20,2).slice(start,end).filter(Boolean);
+      if(bands.length){lo=Math.min(lo,...bands.map(item=>item.lower));hi=Math.max(hi,...bands.map(item=>item.upper));const pad=(hi-lo)*.025;lo-=pad;hi+=pad;}
+    }
+    const y=v=>top+(hi-v)/(hi-lo)*ch;
     const xStep=cw/values.length,bodyW=Math.max(2,Math.min(9,xStep*.62));
     ctx.font='10px Vazirmatn, sans-serif';ctx.textAlign="left";
     ctx.font=(chartSettings.scaleFont||10)+"px Vazirmatn, sans-serif";
@@ -604,6 +610,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
     if(draftPoint){const px=pointerPosition?.x??(left+draftPoint.x1*cw),py=pointerPosition?.y??(top+draftPoint.y1*ch);renderDrawing({...draftPoint,x2:Math.min(1,Math.max(0,(px-left)/cw)),y2:Math.min(1,Math.max(0,(py-top)/ch))},plot,ctx);}
     if(activeTool==="crosshair"&&pointerPosition){ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(188,201,255,.75)";ctx.beginPath();ctx.moveTo(pointerPosition.x,top);ctx.lineTo(pointerPosition.x,top+ch);ctx.moveTo(left,pointerPosition.y);ctx.lineTo(left+cw,pointerPosition.y);ctx.stroke();ctx.setLineDash([]);}
     const last=values[values.length-1].close,lastY=y(last);if(chartSettings.lastPrice&&chartSettings.priceScale){ctx.fillStyle="#1b9d7b";ctx.fillRect(w-right+5,lastY-9,60,18);ctx.fillStyle="#f1fff9";ctx.font=(chartSettings.scaleFont||10)+"px Vazirmatn";ctx.fillText(last.toFixed(pairs[activePair].digits),w-right+8,lastY+4);}
+    drawVolume();
   }
   function renderDrawing(d, plot, target) {
     if (d.visible === false) return;
@@ -890,7 +897,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
   },{passive:false});
   function drawVolume(){
     const holder=$("#volumeBars");if(!holder)return;holder.innerHTML="";
-    const data=chartData.slice(-34),vols=data.map(v=>v.volume).filter(v=>typeof v==="number"&&Number.isFinite(v)),max=vols.length?Math.max(...vols):0;
+    const data=visibleCandles().slice(-34),vols=data.map(v=>v.volume).filter(v=>typeof v==="number"&&Number.isFinite(v)),max=vols.length?Math.max(...vols):0;
     data.forEach(v=>{const bar=document.createElement("i"),volume=v.volume;bar.style.height=max>0&&typeof volume==="number"&&Number.isFinite(volume)?Math.max(3,(volume/max)*42)+"px":"3px";bar.title=typeof volume==="number"&&Number.isFinite(volume)?volume.toFixed(3)+" million":"حجم در دسترس نیست";holder.appendChild(bar);});
     $("#volumeCaption").textContent=vols.length?(activeSource==="candl"?"Candl Replay · حجم CSV":activeSource==="twelveData"?"Twelve Data · حجم منبع":"Dukascopy · میلیون"):"حجم در دسترس نیست";
   }
