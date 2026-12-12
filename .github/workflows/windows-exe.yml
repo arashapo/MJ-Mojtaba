@@ -14,6 +14,7 @@ on:
       - "preload.cjs"
       - "electron-main.js"
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/windows-exe.yml"
   workflow_dispatch:
 
@@ -27,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Run project tests
         run: npm test
       - name: Build installer and portable executable
