@@ -25,7 +25,7 @@ function parseProviderTimestamp(value) {
   const raw = String(value ?? "").trim();
   if (!raw) return NaN;
   const normalized = raw.includes("T") ? raw : raw.replace(" ", "T");
-  const withZone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(normalized) ? normalized : normalized + "Z";
+  const withZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized) ? normalized : normalized + "Z";
   return Date.parse(withZone);
 }
 
