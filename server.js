@@ -3,6 +3,7 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { getHistoricalRates } from "dukascopy-node";
+import { parseProviderTimestamp, aggregateCandles } from "./market-data.js";
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT || 8787);
@@ -21,49 +22,6 @@ const instruments = {
 const cache = new Map();
 const MAX_HISTORY_DAYS = 366;
 
-function parseProviderTimestamp(value) {
-  const raw = String(value ?? "").trim();
-  if (!raw) return NaN;
-  const normalized = raw.includes("T") ? raw : raw.replace(" ", "T");
-  const withZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized) ? normalized : normalized + "Z";
-  return Date.parse(withZone);
-}
-
-function aggregateCandles(rows, frame) {
-  if (!rows.length || !["2h", "1mth"].includes(frame)) return rows;
-  const groups = new Map();
-  for (const row of rows) {
-    const date = new Date(row.timestamp);
-    const bucket = frame === "2h"
-      ? Math.floor(row.timestamp / 7200000) * 7200000
-      : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
-    const current = groups.get(bucket);
-    if (!current) groups.set(bucket, { ...row, timestamp: bucket });
-    else {
-      current.high = Math.max(current.high, row.high);
-      current.low = Math.min(current.low, row.low);
-      current.close = row.close;
-      current.volume = current.volume === null || row.volume === null ? null : current.volume + row.volume;
-    }
-  }
-  return [...groups.values()].sort((a, b) => a.timestamp - b.timestamp);
-}
-const mime = { ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".json":"application/json; charset=utf-8" };
-
-function send(res, status, body) {
-  res.writeHead(status, {
-    "Content-Type":"application/json; charset=utf-8",
-    "Cache-Control":"no-store",
-    "X-Content-Type-Options":"nosniff"
-  });
-  res.end(JSON.stringify(body));
-}
-function normalizeCandle(row) {
-  if (Array.isArray(row)) {
-    return { timestamp:Number(row[0]), open:Number(row[1]), high:Number(row[2]), low:Number(row[3]), close:Number(row[4]), volume:row[5] == null ? null : Number(row[5]) };
-  }
-  return { timestamp:Number(row.timestamp), open:Number(row.open), high:Number(row.high), low:Number(row.low), close:Number(row.close), volume:row.volume == null ? null : Number(row.volume) };
-}
 async function candles(url, res) {
   const instrument = (url.searchParams.get("pair") || "eurusd").toLowerCase();
   const side = (url.searchParams.get("side") || "bid").toLowerCase();
