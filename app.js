@@ -25,6 +25,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
   let rsiPeriod = Math.max(2,Math.min(50,Number(localStorage.getItem("mj-rsi-period")||14)));
   let currentSide = "bid";
   let historyDays = Math.max(1,Math.min(366,Number(localStorage.getItem("mj-history-days")||7)));
+  let historyFrom=localStorage.getItem("mj-history-from")||"",historyTo=localStorage.getItem("mj-history-to")||"";
   let activeSource = ["candl","twelveData"].includes(localStorage.getItem("mj-data-source")) ? localStorage.getItem("mj-data-source") : "dukascopy";
   const candlCsvByPair = new Map();
   const watchlistQuoteCache = new Map();
@@ -99,6 +100,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
     $("#chartTooltip").textContent="Candl Replay · CSV · "+frameNames[activeFrame]+" · UTC";
     setConnection("ok","فایل تاریخی بارگذاری شد");
   }
+  function historyRangeQuery(){return historyFrom&&historyTo?"&from="+encodeURIComponent(historyFrom)+"&to="+encodeURIComponent(historyTo):"";}
   async function loadPairData(){
     if(activeSource==="candl"){showCandlData(activePair);return;}
     const pair=activePair,side=currentSide,source=activeSource,frame=activeFrame;
@@ -111,7 +113,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
     $("#dataStatus").textContent="در حال اتصال به منبع تاریخی";
     try{
       const url=source==="twelveData"
-        ? API_BASE+"/api/twelvedata/candles?pair="+encodeURIComponent(pair)+"&interval="+encodeURIComponent(({ "1m":"1min","5m":"5min","15m":"15min","30m":"30min","1H":"1h","2H":"2h","4H":"4h","1D":"1day","1W":"1week","1M":"1month" })[frame])+"&days="+(frame==="1M"?366:historyDays)
+        ? API_BASE+"/api/twelvedata/candles?pair="+encodeURIComponent(pair)+"&interval="+encodeURIComponent(({ "1m":"1min","5m":"5min","15m":"15min","30m":"30min","1H":"1h","2H":"2h","4H":"4h","1D":"1day","1W":"1week","1M":"1month" })[frame])+"&days="+(frame==="1M"?366:historyDays)+historyRangeQuery()
         : API_BASE+"/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&timeframe="+encodeURIComponent(frame==="1M"?"1mth":frame.toLowerCase())+"&days="+(frame==="1M"?366:historyDays);
       const response=await fetch(url,{signal:requestController.signal,cache:"no-store"});
       const payload=await response.json();
@@ -384,8 +386,18 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
   applyChartSettings();
   const chartTypeSelect=$("#chartType");chartTypeSelect.value=chartType;
   chartTypeSelect.addEventListener("change",()=>{chartType=chartTypeSelect.value;try{localStorage.setItem("mj-chart-type",chartType);}catch(_){}drawChart();});
-  const historySelect=$("#historyDays");historySelect.value=String(historyDays);
-  historySelect.addEventListener("change",()=>{historyDays=Math.max(1,Math.min(366,Number(historySelect.value)||7));try{localStorage.setItem("mj-history-days",String(historyDays));}catch(_){}if(activeFrame!=="1M")loadPairData();});
+  const historySelect=$("#historyDays"),historyFromInput=$("#historyFrom"),historyToInput=$("#historyTo");
+  historySelect.value=String(historyDays);historyFromInput.value=historyFrom;historyToInput.value=historyTo;
+  historySelect.addEventListener("change",()=>{historyDays=Math.max(1,Math.min(366,Number(historySelect.value)||7));historyFrom="";historyTo="";historyFromInput.value="";historyToInput.value="";try{localStorage.setItem("mj-history-days",String(historyDays));localStorage.removeItem("mj-history-from");localStorage.removeItem("mj-history-to");}catch(_){}loadPairData();});
+  $("#applyHistoryRange").addEventListener("click",()=>{
+    const from=historyFromInput.value,to=historyToInput.value;
+    if(!from||!to||from>to){notify("تاریخ شروع و پایان را به‌ترتیب انتخاب کن.");return;}
+    const days=Math.floor((Date.parse(to+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))/86400000)+1;
+    if(!Number.isFinite(days)||days<1||days>366){notify("بازه انتخابی باید بین ۱ تا ۳۶۶ روز باشد.");return;}
+    historyFrom=from;historyTo=to;try{localStorage.setItem("mj-history-from",from);localStorage.setItem("mj-history-to",to);}catch(_){}
+    loadPairData();
+  });
+  $("#clearHistoryRange").addEventListener("click",()=>{historyFrom="";historyTo="";historyFromInput.value="";historyToInput.value="";try{localStorage.removeItem("mj-history-from");localStorage.removeItem("mj-history-to");}catch(_){}loadPairData();});
   const indicatorControls={showSma:"sma",showEma:"ema",showBollinger:"bollinger",showMacd:"macd"};
   Object.entries(indicatorControls).forEach(([id,key])=>{const control=$("#"+id);control.checked=!!indicatorSettings[key];control.addEventListener("change",()=>{indicatorSettings[key]=control.checked;try{localStorage.setItem("mj-indicators",JSON.stringify(indicatorSettings));}catch(_){}$("#macdPanel").hidden=!indicatorSettings.macd;drawChart();drawMacd();});});
   $("#macdPanel").hidden=!indicatorSettings.macd;
