@@ -200,3 +200,21 @@ test("watchlist refresh fetches independent quotes for listed pairs", async ({ p
   await expect(page.locator("#watchlistQuoteStatus")).toContainText("نماد به‌روزرسانی شد");
   await expect.poll(() => page.locator("#pairList .pair-row strong").filter({hasText:/1\.05/}).count()).toBeGreaterThan(0);
 });
+
+test("Fibonacci retracement and extension drawings can be edited and persisted", async ({ page }) => {
+  const canvas = page.locator("#chartCanvas");
+  const bounds = await canvas.boundingBox();
+  await page.locator('[data-tool="fibonacci"]').click();
+  await page.mouse.click(bounds.x + 180, bounds.y + 100);
+  await page.mouse.click(bounds.x + 380, bounds.y + 190);
+  await expect(page.locator("#drawingStylebar")).toBeVisible();
+  await expect(page.locator("#drawingFibLevels")).toBeEnabled();
+  await page.locator("#drawingFibLevels").fill("0,0.5,0.618,1");
+  await page.locator("#drawingFibLevels").press("Tab");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mj-drawings-EUR/USD") || "[]").at(-1)?.levels?.join(","))).toBe("0,0.5,0.618,1");
+  await page.locator('[data-tool="fibonacciExtension"]').click();
+  await page.mouse.click(bounds.x + 160, bounds.y + 120);
+  await page.mouse.click(bounds.x + 320, bounds.y + 200);
+  await page.mouse.click(bounds.x + 420, bounds.y + 140);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mj-drawings-EUR/USD") || "[]").at(-1)?.type)).toBe("fibonacciExtension");
+});
