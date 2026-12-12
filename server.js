@@ -1,11 +1,12 @@
 import http from "node:http";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { getHistoricalRates } from "dukascopy-node";
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT || 8787);
-const ROOT = process.cwd();
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE = "Dukascopy public feed via dukascopy-node";
 const instruments = {
   eurusd: { pair: "EUR/USD", digits: 5 },
@@ -171,7 +172,7 @@ async function twelveDataCandles(url,res) {
 
 async function serveStatic(url,res) {
   let pathname = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
-  const allowed = new Set(["/index.html","/app.js","/styles.css"]);
+  const allowed = new Set(["/index.html","/app.js","/styles.css","/fibonacci.js"]);
   if (!allowed.has(pathname)) { res.writeHead(404); return res.end("Not found"); }
   try {
     const file = await readFile(path.join(ROOT,pathname.slice(1)));
