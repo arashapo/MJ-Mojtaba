@@ -3,16 +3,23 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Lightweight M15 historical forex chart viewer",
+  "description": "Persian-first historical forex chart workspace with multi-timeframe data and drawing tools",
   "scripts": {
     "start": "node server.js",
     "check": "node --check app.js && node --check server.js && node --check fibonacci.js",
-    "test": "npm run check && node --test"
+    "test": "npm run check && node --test",
+    "test:ui": "playwright test",
+    "dist:win": "electron-builder --win nsis portable --x64"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
     "dukascopy-node": "1.52.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
   }
 }
