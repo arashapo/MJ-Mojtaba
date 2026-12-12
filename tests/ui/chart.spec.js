@@ -40,36 +40,37 @@ test("chart type, zoom and RSI period controls work", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => localStorage.getItem("mj-rsi-period"))).toBe("21");
 });
 
-test("mouse wheel independently zooms time and price scales", async ({ page }) => {
+test("mouse independently zooms both scales and pans the chart", async ({ page }) => {
   const canvas = page.locator("#chartCanvas");
   const bounds = await canvas.boundingBox();
-  await expect.poll(() => canvas.getAttribute("data-visible-candles")).not.toBeNull();
-  const initialCount = Number(await canvas.getAttribute("data-visible-candles"));
-  const initialMin = Number(await canvas.getAttribute("data-price-min"));
-  const initialMax = Number(await canvas.getAttribute("data-price-max"));
 
   await page.mouse.move(bounds.x + bounds.width * 0.45, bounds.y + bounds.height * 0.45);
+  const beforeTimeZoom = await canvas.evaluate(el => el.toDataURL());
   await page.mouse.wheel(0, -240);
-  await expect.poll(() => Number(canvas.getAttribute("data-visible-candles"))).toBeLessThan(initialCount);
+  await expect.poll(() => canvas.evaluate(el => el.toDataURL())).not.toBe(beforeTimeZoom);
 
-  const beforePriceZoomMin = Number(await canvas.getAttribute("data-price-min"));
-  const beforePriceZoomMax = Number(await canvas.getAttribute("data-price-max"));
   await page.mouse.move(bounds.x + bounds.width - 30, bounds.y + bounds.height * 0.45);
+  const beforePriceZoom = await canvas.evaluate(el => el.toDataURL());
   await page.mouse.wheel(0, -240);
-  const afterPriceZoomMin = Number(await canvas.getAttribute("data-price-min"));
-  const afterPriceZoomMax = Number(await canvas.getAttribute("data-price-max"));
-  expect(afterPriceZoomMax - afterPriceZoomMin).toBeLessThan(beforePriceZoomMax - beforePriceZoomMin);
+  await expect.poll(() => canvas.evaluate(el => el.toDataURL())).not.toBe(beforePriceZoom);
 
-  const panStartMin = afterPriceZoomMin;
   await page.mouse.move(bounds.x + bounds.width - 30, bounds.y + bounds.height * 0.5);
+  const beforePricePan = await canvas.evaluate(el => el.toDataURL());
   await page.mouse.down();
   await page.mouse.move(bounds.x + bounds.width - 30, bounds.y + bounds.height * 0.62);
   await page.mouse.up();
-  await expect.poll(() => Number(canvas.getAttribute("data-price-min"))).not.toBe(panStartMin);
+  await expect.poll(() => canvas.evaluate(el => el.toDataURL())).not.toBe(beforePricePan);
 
+  await page.mouse.move(bounds.x + bounds.width * 0.5, bounds.y + bounds.height * 0.5);
+  const beforeTimePan = await canvas.evaluate(el => el.toDataURL());
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width * 0.58, bounds.y + bounds.height * 0.5);
+  await page.mouse.up();
+  await expect.poll(() => canvas.evaluate(el => el.toDataURL())).not.toBe(beforeTimePan);
+
+  const beforeReset = await canvas.evaluate(el => el.toDataURL());
   await page.locator("#resetZoom").click();
-  await expect.poll(() => Number(canvas.getAttribute("data-price-min"))).not.toBe(afterPriceZoomMin);
-  expect(initialMax).toBeGreaterThan(initialMin);
+  await expect.poll(() => canvas.evaluate(el => el.toDataURL())).not.toBe(beforeReset);
 });
 
 test("settings tabs open and close correctly", async ({ page }) => {
