@@ -70,3 +70,31 @@ test("Dukascopy timeframe selection requests the chosen interval", async ({ page
   await page.locator('[data-frame="1H"]').click();
   await expect.poll(() => requested).toContain("timeframe=1h");
 });
+
+
+test("CSV import handles UTF-8 BOM and resamples larger intervals", async ({ page }) => {
+  await page.locator("#dataProvider").selectOption("candl");
+  const start = Date.UTC(2025, 0, 6);
+  const rows = ["time,open,high,low,close,volume"];
+  for (let i = 0; i < 16; i++) {
+    const stamp = new Date(start + i * 15 * 60 * 1000).toISOString();
+    const price = 1.07 + i * 0.0001;
+    rows.push([stamp, price, price + 0.0004, price - 0.0003, price + 0.0001, 2].join(","));
+  }
+  const csv = "\uFEFF" + rows.join("\r\n");
+  await page.locator("#candlCsvFile").setInputFiles({
+    name: "candl-sample.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv, "utf8")
+  });
+  await expect(page.locator("#dataStatus")).toContainText("کندل");
+  await page.locator('[data-frame="1H"]').click();
+  await expect(page.locator("#chartFrame")).toHaveText("۱ ساعت");
+  await expect(page.locator("#chartTooltip")).toContainText("Candl Replay");
+});
+
+test("browser mode explains server-side API key configuration", async ({ page }) => {
+  await page.locator("#openSettings").click();
+  await page.locator('[data-settings-tab="data"]').click();
+  await expect(page.locator("#browserKeySettings")).toBeVisible();
+});
