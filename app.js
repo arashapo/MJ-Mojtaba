@@ -110,7 +110,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
     $("#dataStatus").textContent="در حال اتصال به منبع تاریخی";
     try{
       const url=source==="twelveData"
-        ? API_BASE+"/api/twelvedata/candles?pair="+encodeURIComponent(pair)+"&interval="+encodeURIComponent(({ "1m":"1min","5m":"5min","15m":"15min","30m":"30min","1H":"1h","2H":"2h","4H":"4h","1D":"1day","1W":"1week","1M":"1month" })[frame])
+        ? API_BASE+"/api/twelvedata/candles?pair="+encodeURIComponent(pair)+"&interval="+encodeURIComponent(({ "1m":"1min","5m":"5min","15m":"15min","30m":"30min","1H":"1h","2H":"2h","4H":"4h","1D":"1day","1W":"1week","1M":"1month" })[frame])+"&days="+(frame==="1M"?366:historyDays)
         : API_BASE+"/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&timeframe="+encodeURIComponent(frame==="1M"?"1mth":frame.toLowerCase())+"&days="+(frame==="1M"?366:historyDays);
       const response=await fetch(url,{signal:requestController.signal,cache:"no-store"});
       const payload=await response.json();
