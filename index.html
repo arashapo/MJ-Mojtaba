@@ -48,7 +48,8 @@
         <button class="tool" data-tool="text" title="متن"><span>T</span><small>متن</small></button>
         <button class="tool" data-tool="ray" title="نیم‌خط"><span>⟋</span><small>نیم‌خط</small></button>
         <button class="tool" data-tool="rectangle" title="مستطیل"><span>▱</span><small>مستطیل</small></button>
-        <button class="tool" data-tool="fibonacci" title="فیبوناچی"><span>⌁</span><small>فیبوناچی</small></button>
+        <button class="tool" data-tool="fibonacci" title="فیبوناچی بازگشتی"><span>⌁</span><small>بازگشتی</small></button>
+        <button class="tool" data-tool="fibonacciExtension" title="فیبوناچی امتدادی"><span>⌁</span><small>امتدادی</small></button>
         <div class="tool-separator"></div>
         <button class="tool" data-tool="measure" title="اندازه‌گیری"><span>↔</span><small>اندازه‌گیری</small></button>
         <button class="tool" data-tool="eraser" title="پاک‌کن"><span>⌫</span><small>پاک‌کن</small></button>
@@ -201,7 +202,7 @@
         <div class="settings-footer"><button id="resetAppearance" class="reset-settings-button">بازگشت به پیش‌فرض</button><button id="doneSettings" class="done-settings-button">ذخیره و بستن</button></div>
       </div>
     </section>
-    <div class="drawing-object-panel glass" id="drawingObjectPanel" hidden><div class="drawing-object-heading"><b>ترسیم‌های نمودار</b><button type="button" id="closeDrawingObjects">×</button></div><div id="drawingObjectList"></div></div>
+    <div class="drawing-object-panel glass" id="drawingObjectPanel" hidden><div class="drawing-object-heading"><b>ترسیم‌های نمودار</b><span><button type="button" id="exportDrawings" title="خروجی JSON">⇩</button><button type="button" id="importDrawings" title="ورود JSON">⇧</button><button type="button" id="closeDrawingObjects">×</button></span></div><input type="file" id="importDrawingFile" accept=".json,application/json" hidden><div id="drawingObjectList"></div></div>
     <div class="toast" id="toast"></div>
   </div>
   <script type="module" src="app.js"></script>
