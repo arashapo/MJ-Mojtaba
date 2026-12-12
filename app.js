@@ -732,6 +732,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   canvas.addEventListener("pointermove",event=>{
     const rect=canvas.getBoundingClientRect();
     pointerPosition={x:event.clientX-rect.left,y:event.clientY-rect.top};
+    canvas.style.cursor=pointerPosition.x>=rect.width-70?"ns-resize":(spaceHeld?"grab":"crosshair");
     if(isPricePanning){
       const values=visibleCandles(),height=Math.max(1,rect.height-46),range=panStartPriceScale.hi-panStartPriceScale.lo;
       const shift=(event.clientY-panStartY)/height*range;
