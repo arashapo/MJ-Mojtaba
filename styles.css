@@ -212,3 +212,13 @@ body{background:radial-gradient(ellipse 55% 38% at 12% 8%,color-mix(in srgb,var(
 .drawing-stylebar>button{width:28px;height:27px;border:1px solid rgba(180,198,230,.2);border-radius:6px;background:rgba(255,255,255,.04);color:#dce6ff;cursor:pointer}
 .drawing-stylebar>button:hover{background:rgba(139,160,255,.18)}
 @media(max-width:700px){.drawing-stylebar{gap:7px}.drawing-style-title{width:100%}}
+
+.drawing-object-panel{position:fixed;z-index:30;left:108px;top:112px;width:min(280px,calc(100vw - 32px));max-height:55vh;overflow:auto;padding:12px;border-radius:14px;background:rgba(10,18,32,.96)}
+.drawing-object-panel[hidden]{display:none}
+.drawing-object-heading{display:flex;align-items:center;justify-content:space-between;font-size:11px;margin-bottom:9px;color:#e1e8fb}
+.drawing-object-heading button{border:0;background:transparent;color:#bdc9df;font-size:20px;cursor:pointer}
+.drawing-object-row{width:100%;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid transparent;border-radius:8px;background:transparent;color:#dce6fa;text-align:right;font:10px Vazirmatn;cursor:pointer}
+.drawing-object-row:hover,.drawing-object-row.active{background:rgba(125,147,255,.13);border-color:rgba(136,154,255,.18)}
+.drawing-object-dot{width:9px;height:9px;border-radius:50%;flex:none}
+.drawing-object-empty{font-size:10px;color:#8998b1;padding:8px}
+.draw-tools{overflow-y:auto;max-height:calc(100vh - 120px)}
