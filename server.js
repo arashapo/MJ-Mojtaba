@@ -49,20 +49,24 @@ async function candles(url, res) {
   if (!instruments[instrument]) return send(res,400,{error:"جفت‌ارز پشتیبانی نمی‌شود.",source:SOURCE});
   if (!["bid","ask"].includes(side)) return send(res,400,{error:"نوع قیمت باید Bid یا Ask باشد.",source:SOURCE});
   if (!dukascopyFrames[requestedFrame]) return send(res,400,{error:"تایم‌فریم برای Dukascopy پشتیبانی نمی‌شود.",source:SOURCE});
-  if (!Number.isInteger(requestedDays) || requestedDays < 1 || requestedDays > MAX_HISTORY_DAYS) {
-    return send(res,400,{error:"تعداد روز باید عدد صحیح بین ۱ تا ۳۶۶ باشد.",source:SOURCE});
+  const fromParam=url.searchParams.get("from"),toParam=url.searchParams.get("to");
+  let from,to,days;
+  if(fromParam||toParam){
+    if(!fromParam||!toParam||!/^\d{4}-\d{2}-\d{2}$/.test(fromParam)||!/^\d{4}-\d{2}-\d{2}$/.test(toParam)) return send(res,400,{error:"تاریخ شروع و پایان باید هر دو با قالب YYYY-MM-DD وارد شوند.",source:SOURCE});
+    from=new Date(fromParam+"T00:00:00.000Z");to=new Date(toParam+"T23:59:59.999Z");
+    if(!Number.isFinite(from.getTime())||!Number.isFinite(to.getTime())||from.toISOString().slice(0,10)!==fromParam||to.toISOString().slice(0,10)!==toParam||to<from) return send(res,400,{error:"بازه تاریخ نامعتبر است.",source:SOURCE});
+    days=Math.ceil((to.getTime()-from.getTime()+1)/86400000);
+    if(days>MAX_HISTORY_DAYS) return send(res,400,{error:"بازه تاریخ نمی‌تواند بیشتر از ۳۶۶ روز باشد.",source:SOURCE});
+  }else{
+    if(!Number.isInteger(requestedDays)||requestedDays<1||requestedDays>MAX_HISTORY_DAYS) return send(res,400,{error:"تعداد روز باید عدد صحیح بین ۱ تا ۳۶۶ باشد.",source:SOURCE});
+    days=requestedDays;to=new Date();from=new Date(to.getTime()-days*86400000);
   }
-  const days = requestedDays;
-
   const timeframe = dukascopyFrames[requestedFrame];
-  const key = instrument + ":" + side + ":" + timeframe + ":" + days;
+  const key = instrument+":"+side+":"+timeframe+":"+from.toISOString()+":"+to.toISOString();
   const cached = cache.get(key);
   if (cached && Date.now() - cached.savedAt < 60_000) {
     return send(res,200,{...cached.payload, cache:"memory", fetchedAt:new Date(cached.savedAt).toISOString()});
   }
-
-  const to = new Date();
-  const from = new Date(to.getTime() - days * 24 * 60 * 60 * 1000);
   try {
     const raw = await getHistoricalRates({
       instrument,
@@ -140,13 +144,21 @@ async function twelveDataCandles(url,res) {
   if(!allowedPairs.has(pair)) return send(res,400,{error:"جفت‌ارز پشتیبانی نمی‌شود."});
   if(!twelveIntervals.has(interval)) return send(res,400,{error:"تایم‌فریم پشتیبانی نمی‌شود."});
   const daysParam=url.searchParams.get("days");
-  const days=daysParam===null?7:Number(daysParam);
-  if(!Number.isInteger(days)||days<1||days>MAX_HISTORY_DAYS) return send(res,400,{error:"بازه تاریخچه باید عدد صحیح بین ۱ تا ۳۶۶ روز باشد."});
+  const requestedDays=daysParam===null?7:Number(daysParam);
+  const fromParam=url.searchParams.get("from"),toParam=url.searchParams.get("to");
+  let days=requestedDays;
+  if(fromParam||toParam){
+    if(!fromParam||!toParam||!/^\d{4}-\d{2}-\d{2}$/.test(fromParam)||!/^\d{4}-\d{2}-\d{2}$/.test(toParam)) return send(res,400,{error:"تاریخ شروع و پایان باید هر دو با قالب YYYY-MM-DD وارد شوند."});
+    const fromDate=new Date(fromParam+"T00:00:00.000Z"),toDate=new Date(toParam+"T23:59:59.999Z");
+    if(!Number.isFinite(fromDate.getTime())||!Number.isFinite(toDate.getTime())||fromDate.toISOString().slice(0,10)!==fromParam||toDate.toISOString().slice(0,10)!==toParam||toDate<fromDate) return send(res,400,{error:"بازه تاریخ نامعتبر است."});
+    days=Math.ceil((toDate.getTime()-fromDate.getTime()+1)/86400000);
+  }
+  if(!Number.isInteger(days)||days<1||days>MAX_HISTORY_DAYS) return send(res,400,{error:"بازه تاریخچه باید حداکثر ۳۶۶ روز باشد."});
   const intervalMs={"1min":60000,"5min":300000,"15min":900000,"30min":1800000,"1h":3600000,"2h":7200000,"4h":14400000,"1day":86400000,"1week":604800000,"1month":2629800000}[interval];
   const outputsize=Math.max(1,Math.min(5000,Math.ceil(days*86400000/intervalMs)));
   const apiKey=process.env.TWELVE_DATA_API_KEY;
   if(!apiKey) return send(res,503,{error:"کلید Twelve Data تنظیم نشده است.",hint:"کلید API خود را در تنظیمات برنامه یا متغیر محیطی TWELVE_DATA_API_KEY قرار بده."});
-  const cacheKey=pair+":"+interval+":"+outputsize;
+  const cacheKey=pair+":"+interval+":"+outputsize+":"+(fromParam||"")+":"+(toParam||"");
   const cached=twelveCache.get(cacheKey);
   if(cached&&Date.now()-cached.savedAt<60_000) return send(res,200,{...cached.payload,cache:"memory"});
   try {
@@ -154,6 +166,7 @@ async function twelveDataCandles(url,res) {
     endpoint.searchParams.set("symbol",pair);
     endpoint.searchParams.set("interval",interval);
     endpoint.searchParams.set("outputsize",String(outputsize));
+    if(fromParam&&toParam){endpoint.searchParams.set("start_date",fromParam);endpoint.searchParams.set("end_date",toParam);}
     endpoint.searchParams.set("timezone","UTC");
     endpoint.searchParams.set("format","JSON");
     endpoint.searchParams.set("apikey",apiKey);
