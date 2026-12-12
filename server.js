@@ -37,16 +37,20 @@ function normalizeCandle(row) {
 async function candles(url, res) {
   const instrument = (url.searchParams.get("pair") || "eurusd").toLowerCase();
   const side = (url.searchParams.get("side") || "bid").toLowerCase();
+  const requestedFrame = (url.searchParams.get("timeframe") || "15m").toLowerCase();
+  const dukascopyFrames = { "1m":"m1", "5m":"m5", "15m":"m15", "30m":"m30", "1h":"h1", "4h":"h4", "1d":"d1" };
   const daysParam = url.searchParams.get("days");
   const requestedDays = daysParam === null ? 7 : Number(daysParam);
   if (!instruments[instrument]) return send(res,400,{error:"جفت‌ارز پشتیبانی نمی‌شود.",source:SOURCE});
   if (!["bid","ask"].includes(side)) return send(res,400,{error:"نوع قیمت باید Bid یا Ask باشد.",source:SOURCE});
+  if (!dukascopyFrames[requestedFrame]) return send(res,400,{error:"تایم‌فریم برای Dukascopy پشتیبانی نمی‌شود.",source:SOURCE});
   if (!Number.isInteger(requestedDays) || requestedDays < 1 || requestedDays > 14) {
     return send(res,400,{error:"تعداد روز باید عدد صحیح بین ۱ تا ۱۴ باشد.",source:SOURCE});
   }
   const days = requestedDays;
 
-  const key = instrument + ":" + side + ":" + days;
+  const timeframe = dukascopyFrames[requestedFrame];
+  const key = instrument + ":" + side + ":" + timeframe + ":" + days;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.savedAt < 60_000) {
     return send(res,200,{...cached.payload, cache:"memory", fetchedAt:new Date(cached.savedAt).toISOString()});
@@ -58,7 +62,7 @@ async function candles(url, res) {
     const raw = await getHistoricalRates({
       instrument,
       dates: { from, to },
-      timeframe: "m15",
+      timeframe,
       priceType: side,
       format: "json",
       volumes: true,
@@ -85,7 +89,7 @@ async function candles(url, res) {
       source: SOURCE,
       pair: instruments[instrument].pair,
       instrument,
-      timeframe: "M15",
+      timeframe: requestedFrame.toUpperCase(),
       side: side.toUpperCase(),
       timezone: "UTC",
       fetchedAt: new Date().toISOString(),
@@ -108,7 +112,7 @@ async function candles(url, res) {
       cause: error?.cause?.message || null,
       ...(validationErrors ? { validationErrors } : {})
     };
-    console.error("[Dukascopy M15 request failed]", { instrument, side, days, message, ...details });
+    console.error("[Dukascopy historical request failed]", { instrument, side, timeframe, days, message, ...details });
     let hint = "جزئیات بیشتر در پنجره PowerShell سرور ثبت شده است.";
     if (details.status === 403 || details.code === "DUKASCOPY_ACCESS_DENIED") {
       hint = "Dukascopy دسترسی این درخواست را رد کرده است؛ اتصال شبکه برقرار است اما فید تاریخی اجازه پاسخ نداده است.";
@@ -117,7 +121,7 @@ async function candles(url, res) {
     } else if (/timeout|socket|network|fetch failed|ECONNRESET/i.test(message)) {
       hint = "ارتباط Node.js با سرور داده ناپایدار یا قطع شده است؛ مسیر شبکه یا پراکسی را بررسی کن.";
     }
-    send(res,502,{error:message,details,hint,source:SOURCE});
+    send(res,502,{error:message,details,hint,source:SOURCE,timeframe:requestedFrame.toUpperCase()});
   }
 }
 
