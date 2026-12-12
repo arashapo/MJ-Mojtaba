@@ -101,11 +101,11 @@
           <section class="indicator-card glass" id="macdPanel"><div class="section-title"><div><b>MACD (12, 26, 9)</b><small>خط MACD و سیگنال و هیستوگرام</small></div><span class="indicator-value" id="macdValue">—</span></div><div class="mini-chart"><canvas id="macdCanvas"></canvas></div></section>
           <section class="indicator-card glass"><div class="section-title"><div><b>حجم معاملات</b><small id="volumeCaption">در انتظار داده</small></div><span class="muted">M15</span></div><div class="volume-bars" id="volumeBars"></div></section>
         </div>
-        <footer class="statusbar"><span><i class="status-dot"></i> نمایشگر داده تاریخی</span><span>بدون سیگنال یا اجرای معامله</span><span>نسخه 0.2.0 · M15</span></footer>
+        <footer class="statusbar"><span><i class="status-dot"></i> نمایشگر داده تاریخی</span><span>بدون سیگنال یا اجرای معامله</span><span>نسخه 0.4.0 · تاریخچه و اندیکاتورها</span></footer>
       </section>
 
       <aside class="watchlist glass" id="watchlist">
-        <div class="watchlist-heading"><div><h2>جفت‌ارزها</h2><small>بر اساس منبع انتخاب‌شده</small></div><button class="tiny-button" id="collapseWatchlist" title="جمع کردن">›</button></div>
+        <div class="watchlist-heading"><div><h2>جفت‌ارزها</h2><small>بر اساس منبع انتخاب‌شده</small></div><span><button class="tiny-button" id="refreshWatchlist" title="به‌روزرسانی قیمت‌ها">↻</button><button class="tiny-button" id="collapseWatchlist" title="جمع کردن">›</button></span></div>
         <div class="watchlist-search"><span>⌕</span><input id="searchPairs" placeholder="جستجوی نماد..." aria-label="جستجوی نماد"></div>
         <div class="watchlist-label"><span>نماد</span><span>آخرین قیمت</span><span>٪</span></div>
         <div class="pair-list" id="pairList">
@@ -117,7 +117,7 @@
           <button class="pair-row" data-pair="USD/CAD"><span class="pair-name"><i class="coin cad">C</i><span><b>USD/CAD</b><small>دلار کانادا</small></span></span><strong>—</strong><em class="muted">—</em></button>
           <button class="pair-row" data-pair="NZD/USD"><span class="pair-name"><i class="coin nzd">N</i><span><b>NZD/USD</b><small>دلار نیوزیلند</small></span></span><strong>—</strong><em class="muted">—</em></button>
         </div>
-        <div class="watchlist-footer"><span class="muted" id="pairCountNote">فهرست منبع انتخاب‌شده</span></div>
+        <div class="watchlist-footer"><span class="muted" id="pairCountNote">فهرست منبع انتخاب‌شده</span><small id="watchlistQuoteStatus" class="settings-help">برای دریافت قیمت نمادها، ↻ را بزن.</small></div>
       </aside>
     </main>
 
