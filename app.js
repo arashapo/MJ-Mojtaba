@@ -12,7 +12,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   let toastTimer;
   let chartData = [];
   let currentSide = "bid";
-  let activeSource = localStorage.getItem("mj-data-source") === "candl" ? "candl" : "dukascopy";
+  let activeSource = ["candl","twelveData"].includes(localStorage.getItem("mj-data-source")) ? localStorage.getItem("mj-data-source") : "dukascopy";
   const candlCsvByPair = new Map();
   let drawings = [];
   let draftPoint = null;
@@ -32,7 +32,8 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   };
   const sourcePairs = {
     dukascopy: ["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD"],
-    candl: ["EUR/USD","GBP/USD","USD/JPY","GBP/JPY","AUD/USD"]
+    candl: ["EUR/USD","GBP/USD","USD/JPY","GBP/JPY","AUD/USD"],
+    twelveData: ["EUR/USD","GBP/USD","USD/JPY","USD/CHF","AUD/USD","USD/CAD","NZD/USD"]
   };
   const frameNames = {"1m":"۱ دقیقه","5m":"۵ دقیقه","15m":"۱۵ دقیقه","30m":"۳۰ دقیقه","1H":"۱ ساعت","4H":"۴ ساعت","1D":"روزانه","1W":"هفتگی"};
   function notify(message) {
@@ -80,43 +81,44 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const stamp=new Date(latest.timestamp).toISOString().replace("T"," ").slice(0,16);
     $("#dataStatus").textContent=candles.length+" کندل · آخرین کندل "+stamp+" UTC";
     $("#lastCandleTime").textContent="آخرین کندل: "+stamp+" UTC";
-    $("#chartTooltip").textContent="Candl Replay · CSV · M15 · UTC";
+    $("#chartTooltip").textContent="Candl Replay · CSV · "+frameNames[activeFrame]+" · UTC";
     setConnection("ok","فایل تاریخی بارگذاری شد");
   }
   async function loadPairData(){
     if(activeSource==="candl"){showCandlData(activePair);return;}
-    const pair=activePair,side=currentSide;
+    const pair=activePair,side=currentSide,source=activeSource,frame=activeFrame;
     if(fetchController)fetchController.abort();
-    const requestController=new AbortController();
-    fetchController=requestController;
+    const requestController=new AbortController();fetchController=requestController;
     chartData=[];updatePairNumbers();drawChart();drawVolume();drawRsi();
-    setConnection("loading","در حال دریافت کندل‌های M15...");
-    $("#dataSource").textContent="Dukascopy";
-    $("#dataStatus").textContent="در حال اتصال به فید تاریخی";
+    const providerName=source==="twelveData"?"Twelve Data":"Dukascopy";
+    setConnection("loading","در حال دریافت کندل‌های "+frameNames[frame]+"...");
+    $("#dataSource").textContent=providerName;
+    $("#dataStatus").textContent="در حال اتصال به منبع تاریخی";
     try{
-      const url=API_BASE+"/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&days=7";
+      const url=source==="twelveData"
+        ? API_BASE+"/api/twelvedata/candles?pair="+encodeURIComponent(pair)+"&interval="+encodeURIComponent(({ "1m":"1min","5m":"5min","15m":"15min","30m":"30min","1H":"1h","4H":"4h","1D":"1day","1W":"1week" })[frame])
+        : API_BASE+"/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&days=7";
       const response=await fetch(url,{signal:requestController.signal,cache:"no-store"});
       const payload=await response.json();
-      if(!response.ok)throw new Error(payload.error||"دریافت داده ناموفق بود.");
-      if(fetchController!==requestController||pair!==activePair||side!==currentSide||activeSource!=="dukascopy")return;
+      if(!response.ok)throw new Error(payload.hint||payload.error||"دریافت داده ناموفق بود.");
+      if(fetchController!==requestController||pair!==activePair||side!==currentSide||source!==activeSource||frame!==activeFrame)return;
       chartData=Array.isArray(payload.candles)?payload.candles:[];
       if(!chartData.length)throw new Error("منبع داده کندلی برنگرداند.");
       updatePairNumbers();
-      const latest=chartData[chartData.length-1];
-      const stamp=new Date(latest.timestamp).toISOString().replace("T"," ").slice(0,16);
-      $("#dataSource").textContent="Dukascopy · "+side.toUpperCase();
+      const latest=chartData[chartData.length-1],stamp=new Date(latest.timestamp).toISOString().replace("T"," ").slice(0,16);
+      $("#dataSource").textContent=providerName+(source==="dukascopy"?" · "+side.toUpperCase():"");
       $("#dataStatus").textContent=chartData.length+" کندل · آخرین کندل "+stamp+" UTC";
       $("#lastCandleTime").textContent="آخرین کندل: "+stamp+" UTC";
-      $("#chartTooltip").textContent="تاریخی · M15 · "+side.toUpperCase()+" · UTC";
+      $("#chartTooltip").textContent="تاریخی · "+frameNames[frame]+" · UTC";
       setConnection("ok","اتصال برقرار · داده تاریخی");
       drawChart();drawVolume();drawRsi();
     }catch(error){
-      if(error.name==="AbortError"||fetchController!==requestController||pair!==activePair||side!==currentSide||activeSource!=="dukascopy")return;
+      if(error.name==="AbortError"||fetchController!==requestController||pair!==activePair||source!==activeSource||frame!==activeFrame)return;
       chartData=[];updatePairNumbers();drawChart();drawVolume();drawRsi();
-      $("#dataSource").textContent="Dukascopy";$("#dataStatus").textContent="داده دریافت نشد";
+      $("#dataSource").textContent=providerName;$("#dataStatus").textContent="داده دریافت نشد";
       $("#lastCandleTime").textContent="آخرین کندل: —";$("#chartTooltip").textContent="داده‌ای در دسترس نیست";
       setConnection("error",location.hostname.endsWith("github.io")?"سرور محلی خاموش است":"خطا در دریافت داده");
-      notify(location.hostname.endsWith("github.io")?"برای دریافت داده واقعی، سرور محلی برنامه را اجرا کن.":"دریافت داده ناموفق بود: "+String(error.message||error).slice(0,90));
+      notify(String(error.message||error).slice(0,130));
     }
   }
   function renderSourcePairs(){
@@ -135,11 +137,12 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     });
     $("#searchPairs").value="";
     $("#searchPairs").placeholder="جستجو در "+sourcePairs[activeSource].length+" جفت‌ارز...";
-    $("#watchlistSource").textContent=activeSource==="candl"?"Candl Replay":"Dukascopy";
+    $("#watchlistSource").textContent=activeSource==="candl"?"Candl Replay":activeSource==="twelveData"?"Twelve Data":"Dukascopy";
     $("#pairCountNote").textContent=sourcePairs[activeSource].length+" جفت‌ارز اصلی در این منبع";
     $("#candlImportButton").hidden=activeSource!=="candl";
     $("#candlSiteLink").hidden=activeSource!=="candl";
-    $("#priceSide").disabled=activeSource==="candl";
+    $("#priceSide").disabled=activeSource!=="dukascopy";
+    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{button.disabled=activeSource!=="twelveData"&&button.dataset.frame!=="15m";});
   }
   function parseCandlCsv(text){
     const lines=text.replace(/^\\uFEFF/,"").trim().split(/\\r?\\n/);
@@ -166,11 +169,11 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#dataProvider").value=activeSource;
   renderSourcePairs();
   $("#dataProvider").addEventListener("change",event=>{
-    activeSource=event.target.value==="candl"?"candl":"dukascopy";
+    activeSource=["candl","twelveData"].includes(event.target.value)?event.target.value:"dukascopy";
     try{localStorage.setItem("mj-data-source",activeSource);}catch(_){}
     const nextPair=sourcePairs[activeSource].includes(activePair)?activePair:sourcePairs[activeSource][0];
     renderSourcePairs();selectPair(nextPair);
-    notify(activeSource==="candl"?"جفت‌ارزهای Candl نمایش داده شد؛ برای نمودار CSV را وارد کن.":"جفت‌ارزهای Dukascopy نمایش داده شد.");
+    notify(activeSource==="candl"?"برای نمودار Candl فایل CSV را وارد کن.":activeSource==="twelveData"?"اتصال Twelve Data؛ کلید API باید روی سرور تنظیم شده باشد.":"منبع Dukascopy انتخاب شد؛ تایم‌فریم M15.");
   });
   $("#candlImportButton").addEventListener("click",()=>$("#candlCsvFile").click());
   $("#candlCsvFile").addEventListener("change",async event=>{
@@ -202,9 +205,9 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   });
   $("#timeframes").addEventListener("click",e=>{
     const btn=e.target.closest("button[data-frame]");
-    if(!btn||btn.disabled||btn.dataset.frame!=="15m")return;
-    activeFrame="15m";$$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
-    $("#chartFrame").textContent="۱۵ دقیقه";drawChart();
+    if(!btn||btn.disabled)return;
+    activeFrame=btn.dataset.frame;$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
+    $("#chartFrame").textContent=frameNames[activeFrame];loadPairData();
   });
   $("#priceSide").addEventListener("change",e=>{currentSide=e.target.value==="ask"?"ask":"bid";loadPairData();});
   $$(".tool").forEach(btn => btn.addEventListener("click", () => {
