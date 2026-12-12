@@ -638,6 +638,43 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#drawingLock").addEventListener("click",()=>{if(selectedDrawing)updateSelectedDrawing("locked",!selectedDrawing.locked);});
   $("#drawingDelete").addEventListener("click",()=>{if(!selectedDrawing)return;drawings=drawings.filter(d=>d!==selectedDrawing);selectedDrawing=null;persistDrawings();refreshDrawingStylebar();drawChart();});
   const objectListButton=document.createElement("button");objectListButton.type="button";objectListButton.id="openDrawingObjects";objectListButton.textContent="فهرست ترسیم‌ها";objectListButton.className="drawing-object-open";objectListButton.style.cssText="position:fixed;left:18px;bottom:18px;z-index:20;padding:9px 12px;border:1px solid rgba(153,177,220,.2);border-radius:9px;background:rgba(17,29,48,.9);color:#dce6ff;font:10px Vazirmatn;cursor:pointer";document.body.appendChild(objectListButton);objectListButton.addEventListener("click",()=>{$("#drawingObjectPanel").hidden=!$("#drawingObjectPanel").hidden;refreshDrawingObjectList();});
+  const allowedDrawingTypes=new Set(["trend","horizontal","vertical","horizontalRay","ray","arrow","rectangle","ellipse","channel","fibonacciFan","fibonacci","fibonacciExtension","text","measure"]);
+  $("#exportDrawings").addEventListener("click",()=>{
+    const payload={schemaVersion:1,pair:activePair,exportedAt:new Date().toISOString(),drawings};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="MJ-drawings-"+activePair.replace("/","-")+".json";link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    notify("فایل ترسیم‌ها آماده شد.");
+  });
+  $("#importDrawings").addEventListener("click",()=>$("#importDrawingFile").click());
+  $("#importDrawingFile").addEventListener("change",async event=>{
+    const file=event.target.files?.[0];if(!file)return;
+    try{
+      if(file.size>2*1024*1024)throw new Error("حجم فایل ترسیم‌ها باید کمتر از ۲ مگابایت باشد.");
+      const payload=JSON.parse(await file.text()),items=Array.isArray(payload)?payload:payload.drawings;
+      if(!Array.isArray(items)||items.length>500)throw new Error("ساختار فایل ترسیم‌ها معتبر نیست یا تعداد اشیا بیش از حد است.");
+      const imported=[];
+      for(const raw of items){
+        if(!raw||typeof raw!=="object"||!allowedDrawingTypes.has(raw.type))continue;
+        const num=key=>Number(raw[key]);
+        if(!["x1","y1","x2","y2"].every(key=>Number.isFinite(num(key))))continue;
+        const item={type:raw.type,x1:Math.max(0,Math.min(1,num("x1"))),y1:Math.max(0,Math.min(1,num("y1"))),x2:Math.max(0,Math.min(1,num("x2"))),y2:Math.max(0,Math.min(1,num("y2"))),color:/^#[0-9a-f]{6}$/i.test(raw.color||"")?raw.color:"#f2c879",width:Math.max(.5,Math.min(8,num("width")||1.5)),lineStyle:["solid","dashed","dotted"].includes(raw.lineStyle)?raw.lineStyle:"solid",visible:raw.visible!==false,locked:Boolean(raw.locked)};
+        for(const key of ["time1","time2","time3","price1","price2","price3","offsetPrice","offsetY","opacity","fillOpacity","fontSize","x3","y3"])
+          if(Number.isFinite(num(key)))item[key]=num(key);
+        if(/^#[0-9a-f]{6}$/i.test(raw.fillColor||""))item.fillColor=raw.fillColor;
+        if(typeof raw.text==="string")item.text=raw.text.slice(0,80);
+        if(Array.isArray(raw.levels)){const levels=raw.levels.map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=3).slice(0,25);if(levels.length)item.levels=[...new Set(levels)].sort((a,b)=>a-b);}
+        item.extendLeft=Boolean(raw.extendLeft);item.extendRight=Boolean(raw.extendRight);
+        if(item.type==="fibonacciExtension"&&(!Number.isFinite(item.time3)||!Number.isFinite(item.price3)))continue;
+        imported.push(item);
+      }
+      if(!imported.length)throw new Error("هیچ ترسیم معتبر در فایل پیدا نشد.");
+      drawings=[...drawings,...imported];persistDrawings();selectedDrawing=imported[imported.length-1];refreshDrawingStylebar();drawChart();
+      notify(imported.length+" ترسیم وارد شد.");
+    }catch(error){notify("ورود فایل ناموفق بود: "+String(error.message||error).slice(0,100));}
+    event.target.value="";
+  });
   function findDrawingAt(p){
     const plot=currentDrawingPlot();if(!plot)return null;
     const rect=canvas.getBoundingClientRect(),px=p.x*(rect.width-82)+12,py=p.y*(rect.height-46)+18;
