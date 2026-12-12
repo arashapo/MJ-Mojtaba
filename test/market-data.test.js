@@ -33,3 +33,16 @@ test("monthly aggregation uses UTC calendar boundaries", () => {
   assert.equal(result[0].timestamp, Date.UTC(2026,0,1));
   assert.equal(result[1].timestamp, Date.UTC(2026,1,1));
 });
+
+test("weekly aggregation starts on Monday in UTC", () => {
+  const rows = [
+    { timestamp: Date.UTC(2026,0,5,0), open:1, high:1.2, low:.9, close:1.1, volume:2 },
+    { timestamp: Date.UTC(2026,0,6,0), open:1.1, high:1.3, low:1, close:1.2, volume:3 },
+    { timestamp: Date.UTC(2026,0,12,0), open:1.2, high:1.4, low:1.1, close:1.3, volume:4 }
+  ];
+  const result = aggregateCandles(rows, "1w");
+  assert.equal(result.length, 2);
+  assert.equal(result[0].timestamp, Date.UTC(2026,0,5));
+  assert.equal(result[0].volume, 5);
+  assert.equal(result[1].timestamp, Date.UTC(2026,0,12));
+});
