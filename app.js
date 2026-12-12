@@ -11,6 +11,13 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   let activePair = "EUR/USD";
   let toastTimer;
   let chartData = [];
+  let visibleCount = 180;
+  let chartOffset = 0;
+  let spaceHeld = false;
+  let isPanning = false;
+  let panStartX = 0;
+  let panStartOffset = 0;
+  let rsiPeriod = Math.max(2,Math.min(50,Number(localStorage.getItem("mj-rsi-period")||14)));
   let currentSide = "bid";
   let activeSource = ["candl","twelveData"].includes(localStorage.getItem("mj-data-source")) ? localStorage.getItem("mj-data-source") : "dukascopy";
   const candlCsvByPair = new Map();
@@ -173,7 +180,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(activeSource!=="twelveData")activeFrame="15m";
     $("#timeframes button").forEach(button=>button.classList.toggle("active",button.dataset.frame===activeFrame));
     renderSourcePairs();
-    $("#chartFrame").textContent=frameNames[activeFrame];
+    $("#chartFrame").textContent=frameNames[activeFrame];$("#currentTimeframeLabel").textContent=frameNames[activeFrame]+" · UTC";
     try{localStorage.setItem("mj-data-source",activeSource);}catch(_){}
     const nextPair=sourcePairs[activeSource].includes(activePair)?activePair:sourcePairs[activeSource][0];
     renderSourcePairs();selectPair(nextPair);
@@ -210,8 +217,8 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#timeframes").addEventListener("click",e=>{
     const btn=e.target.closest("button[data-frame]");
     if(!btn||btn.disabled)return;
-    activeFrame=btn.dataset.frame;$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
-    $("#chartFrame").textContent=frameNames[activeFrame];loadPairData();
+    activeFrame=btn.dataset.frame;chartOffset=0;$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
+    $("#chartFrame").textContent=frameNames[activeFrame];$("#currentTimeframeLabel").textContent=frameNames[activeFrame]+" · UTC";loadPairData();
   });
   $("#priceSide").addEventListener("change",e=>{currentSide=e.target.value==="ask"?"ask":"bid";loadPairData();});
   $$(".tool").forEach(btn => btn.addEventListener("click", () => {
@@ -248,6 +255,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   });
 
 
+  let chartType=["candles","line","area","bars"].includes(localStorage.getItem("mj-chart-type"))?localStorage.getItem("mj-chart-type"):"candles";
   const chartDefaults={ohlc:true,symbolName:true,provenance:true,legend:true,lastTime:true,priceScale:true,timeScale:true,lastPrice:true,scaleFont:10,horizontalGrid:true,verticalGrid:true,upColor:"#43e0b0",downColor:"#ff8298"};
   let chartSettings={...chartDefaults};
   try{chartSettings={...chartDefaults,...JSON.parse(localStorage.getItem("mj-chart-settings")||"{}")};}catch(_){}
@@ -279,6 +287,13 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   }));
   syncChartSettings();
   applyChartSettings();
+  const chartTypeSelect=$("#chartType");chartTypeSelect.value=chartType;
+  chartTypeSelect.addEventListener("change",()=>{chartType=chartTypeSelect.value;try{localStorage.setItem("mj-chart-type",chartType);}catch(_){}drawChart();});
+  $("#zoomIn").addEventListener("click",()=>{visibleCount=Math.max(24,Math.round(visibleCount*.8));chartOffset=0;drawChart();drawRsi();});
+  $("#zoomOut").addEventListener("click",()=>{visibleCount=Math.min(1500,Math.round(visibleCount*1.25));chartOffset=0;drawChart();drawRsi();});
+  $("#resetZoom").addEventListener("click",()=>{visibleCount=180;chartOffset=0;drawChart();drawRsi();});
+  $("#rsiPeriod").value=String(rsiPeriod);$("#rsiPeriodLabel").textContent=String(rsiPeriod);
+  $("#rsiPeriod").addEventListener("change",e=>{rsiPeriod=Math.max(2,Math.min(50,Number(e.target.value)||14));$("#rsiPeriodLabel").textContent=String(rsiPeriod);try{localStorage.setItem("mj-rsi-period",String(rsiPeriod));}catch(_){}drawRsi();});
 
   // Appearance settings: saved locally in this browser/device.
   const defaultTheme = {
@@ -404,14 +419,24 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const w=rect.width,h=rect.height;ctx.clearRect(0,0,w,h);
     const left=12,right=70,top=18,bottom=28,cw=w-left-right,ch=h-top-bottom;
     if(!chartData.length){ctx.fillStyle="rgba(190,203,226,.72)";ctx.font='13px Vazirmatn, sans-serif';ctx.textAlign="center";ctx.fillText("برای نمایش نمودار M15، اتصال داده را برقرار کن",w/2,h/2);return;}
-    const values=chartData.slice(-180),min=Math.min(...values.map(v=>v.low)),max=Math.max(...values.map(v=>v.high));
+    const end=Math.max(0,chartData.length-chartOffset),start=Math.max(0,end-visibleCount),values=chartData.slice(start,end);
+    if(!values.length){ctx.fillStyle="rgba(190,203,226,.72)";ctx.font="13px Vazirmatn, sans-serif";ctx.textAlign="center";ctx.fillText("برای نمایش داده، نمای نمودار را بازنشانی کن",w/2,h/2);return;}
+    const min=Math.min(...values.map(v=>v.low)),max=Math.max(...values.map(v=>v.high));
     const pad=(max-min||Math.abs(max)*.0001)*.08,lo=min-pad,hi=max+pad,y=v=>top+(hi-v)/(hi-lo)*ch;
     const xStep=cw/values.length,bodyW=Math.max(2,Math.min(9,xStep*.62));
     ctx.font='10px Vazirmatn, sans-serif';ctx.textAlign="left";
     ctx.font=(chartSettings.scaleFont||10)+"px Vazirmatn, sans-serif";
     for(let i=0;i<=5;i++){const gy=top+ch*i/5;if(chartSettings.horizontalGrid){ctx.strokeStyle="rgba(151,174,211,.12)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,gy);ctx.lineTo(w-right+4,gy);ctx.stroke();}if(chartSettings.priceScale){ctx.fillStyle="#8998b1";ctx.fillText((hi-(hi-lo)*i/5).toFixed(pairs[activePair].digits),w-right+8,gy+3);}}
     for(let i=0;i<=6;i++){const gx=left+cw*i/6;if(chartSettings.verticalGrid){ctx.strokeStyle="rgba(151,174,211,.07)";ctx.beginPath();ctx.moveTo(gx,top);ctx.lineTo(gx,top+ch);ctx.stroke();}if(chartSettings.timeScale){const index=Math.min(values.length-1,Math.round((values.length-1)*i/6));ctx.fillStyle="#8998b1";ctx.fillText(new Date(values[index].timestamp).toISOString().slice(11,16),gx-14,h-8);}}
-    values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2,up=v.close>=v.open,color=up?chartSettings.upColor:chartSettings.downColor;ctx.strokeStyle=color;ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(cx,y(v.high));ctx.lineTo(cx,y(v.low));ctx.stroke();const yo=y(Math.max(v.open,v.close)),bh=Math.max(1.3,Math.abs(y(v.open)-y(v.close)));ctx.fillStyle=color;ctx.fillRect(cx-bodyW/2,yo,bodyW,bh);});
+    if(chartType==="candles"){
+      values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2,up=v.close>=v.open,color=up?chartSettings.upColor:chartSettings.downColor;ctx.strokeStyle=color;ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(cx,y(v.high));ctx.lineTo(cx,y(v.low));ctx.stroke();const yo=y(Math.max(v.open,v.close)),bh=Math.max(1.3,Math.abs(y(v.open)-y(v.close)));ctx.fillStyle=color;ctx.fillRect(cx-bodyW/2,yo,bodyW,bh);});
+    }else if(chartType==="bars"){
+      values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2,up=v.close>=v.open,color=up?chartSettings.upColor:chartSettings.downColor;ctx.strokeStyle=color;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cx,y(v.high));ctx.lineTo(cx,y(v.low));ctx.moveTo(cx-bodyW*.65,y(v.open));ctx.lineTo(cx,y(v.open));ctx.moveTo(cx,y(v.close));ctx.lineTo(cx+bodyW*.65,y(v.close));ctx.stroke();});
+    }else{
+      ctx.beginPath();values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2;if(i===0)ctx.moveTo(cx,y(v.close));else ctx.lineTo(cx,y(v.close));});
+      if(chartType==="area"){ctx.lineTo(left+cw,top+ch);ctx.lineTo(left,top+ch);ctx.closePath();const gradient=ctx.createLinearGradient(0,top,0,top+ch);gradient.addColorStop(0,"rgba(107,139,255,.30)");gradient.addColorStop(1,"rgba(107,139,255,.015)");ctx.fillStyle=gradient;ctx.fill();}
+      ctx.beginPath();values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2;if(i===0)ctx.moveTo(cx,y(v.close));else ctx.lineTo(cx,y(v.close));});ctx.strokeStyle="#91a8ff";ctx.lineWidth=1.8;ctx.stroke();
+    }
     const plot={left,top,cw,ch,rightEdge:left+cw,bottom:top+ch,lo,hi,digits:pairs[activePair].digits};
     drawings.forEach(d=>renderDrawing(d,plot,ctx));
     if(draftPoint){const px=pointerPosition?.x??(left+draftPoint.x1*cw),py=pointerPosition?.y??(top+draftPoint.y1*ch);renderDrawing({...draftPoint,x2:Math.min(1,Math.max(0,(px-left)/cw)),y2:Math.min(1,Math.max(0,(py-top)/ch))},plot,ctx);}
@@ -552,6 +577,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   }
   canvas.addEventListener("pointermove",event=>{
     pointerPosition={x:event.clientX-canvas.getBoundingClientRect().left,y:event.clientY-canvas.getBoundingClientRect().top};
+    if(isPanning){const rect=canvas.getBoundingClientRect(),barWidth=Math.max(1,(rect.width-82)/visibleCount);chartOffset=Math.max(0,Math.min(chartData.length-visibleCount,panStartOffset+Math.round((panStartX-event.clientX)/barWidth)));drawChart();return;}
     if(dragHandle&&selectedDrawing){
       const p=chartPoint(event);
       if(dragHandle==="move"&&dragLastPoint){const dx=p.x-dragLastPoint.x,dy=p.y-dragLastPoint.y,oldX2=selectedDrawing.x2??selectedDrawing.x1,oldY2=selectedDrawing.y2??selectedDrawing.y1;selectedDrawing.x1+=dx;selectedDrawing.y1+=dy;selectedDrawing.x2=oldX2+dx;selectedDrawing.y2=oldY2+dy;}
@@ -561,11 +587,12 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(draftPoint){drawChart();return;}
     if(activeTool==="crosshair"||activeTool==="cursor")drawChart();
   });
-  canvas.addEventListener("pointerup",()=>{if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();notify("ترسیم ذخیره شد.");}});
+  canvas.addEventListener("pointerup",()=>{if(isPanning){isPanning=false;return;}if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();notify("ترسیم ذخیره شد.");}});
   canvas.addEventListener("pointercancel",()=>{if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();drawChart();}});
   canvas.addEventListener("pointerleave",()=>{pointerPosition=null;if(activeTool==="crosshair"&&!dragHandle)drawChart();});
   canvas.addEventListener("pointerdown",event=>{
     if(!chartData.length)return;
+    if(spaceHeld){isPanning=true;panStartX=event.clientX;panStartOffset=chartOffset;canvas.setPointerCapture?.(event.pointerId);event.preventDefault();return;}
     const p=chartPoint(event);
     if(activeTool==="cursor"){
       const hit=findDrawingAt(p);
@@ -591,6 +618,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     }
   });
   document.addEventListener("keydown",event=>{
+    if(event.code==="Space"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"")){spaceHeld=true;event.preventDefault();}
     if(!selectedDrawing||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||""))return;
     if(event.key==="Delete"||event.key==="Backspace"){
       drawings=drawings.filter(d=>d!==selectedDrawing);selectedDrawing=null;refreshDrawingStylebar();persistDrawings();drawChart();event.preventDefault();
@@ -602,13 +630,15 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       notify(selectedDrawing.locked?"ترسیم قفل شد.":"قفل ترسیم باز شد.");
     }
   });
+  document.addEventListener("keyup",event=>{if(event.code==="Space")spaceHeld=false;});
+  canvas.addEventListener("wheel",event=>{if(!chartData.length)return;event.preventDefault();visibleCount=event.deltaY<0?Math.max(24,Math.round(visibleCount*.88)):Math.min(1500,Math.round(visibleCount*1.14));chartOffset=0;drawChart();drawRsi();},{passive:false});
   function drawVolume(){
     const holder=$("#volumeBars");if(!holder)return;holder.innerHTML="";
     const data=chartData.slice(-34),vols=data.map(v=>v.volume).filter(v=>typeof v==="number"&&Number.isFinite(v)),max=vols.length?Math.max(...vols):0;
     data.forEach(v=>{const bar=document.createElement("i"),volume=v.volume;bar.style.height=max>0&&typeof volume==="number"&&Number.isFinite(volume)?Math.max(3,(volume/max)*42)+"px":"3px";bar.title=typeof volume==="number"&&Number.isFinite(volume)?volume.toFixed(3)+" million":"حجم در دسترس نیست";holder.appendChild(bar);});
-    $("#volumeCaption").textContent=vols.length?(activeSource==="candl"?"Candl Replay · حجم CSV":"Dukascopy · میلیون"):"حجم در دسترس نیست";
+    $("#volumeCaption").textContent=vols.length?(activeSource==="candl"?"Candl Replay · حجم CSV":activeSource==="twelveData"?"Twelve Data · حجم منبع":"Dukascopy · میلیون"):"حجم در دسترس نیست";
   }
-  function calculateRsi(values,period=14){
+  function calculateRsi(values,period=rsiPeriod){
     if(values.length<=period)return[];let gains=0,losses=0;
     for(let i=1;i<=period;i++){const d=values[i].close-values[i-1].close;if(d>0)gains+=d;else losses-=d;}
     let avgGain=gains/period,avgLoss=losses/period;const out=Array(period).fill(null);
@@ -620,7 +650,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const el=$("#rsiCanvas"),label=$("#rsiValue");if(!el)return;const rect=el.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
     el.width=Math.max(1,Math.round(rect.width*dpr));el.height=Math.max(1,Math.round(rect.height*dpr));
     const c=el.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,rect.width,rect.height);
-    const values=calculateRsi(chartData.slice(-180)),valid=values.filter(Number.isFinite);
+    const values=calculateRsi(chartData.slice(-Math.max(180,visibleCount)),rsiPeriod),valid=values.filter(Number.isFinite);
     if(!valid.length){label.textContent="—";return;}label.textContent=valid[valid.length-1].toFixed(2);
     c.strokeStyle="rgba(145,165,255,.85)";c.lineWidth=1.5;c.beginPath();let started=false;
     values.forEach((v,i)=>{if(!Number.isFinite(v))return;const x=(i/(values.length-1))*rect.width,y=4+((100-v)/100)*(rect.height-8);if(!started){c.moveTo(x,y);started=true;}else c.lineTo(x,y);});c.stroke();
