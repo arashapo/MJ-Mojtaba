@@ -439,6 +439,48 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   document.documentElement.style.setProperty("--chart-image-opacity", Number($("#imageOpacity").value)/100);
   getSavedChartImage().then(applyChartImage).catch(() => {});
 
+  function visibleCandles(){
+    const end=Math.max(0,chartData.length-chartOffset),start=Math.max(0,end-visibleCount);
+    return chartData.slice(start,end);
+  }
+  function currentDrawingPlot(){
+    const rect=canvas.getBoundingClientRect(),values=visibleCandles();
+    if(!values.length)return null;
+    const min=Math.min(...values.map(v=>v.low)),max=Math.max(...values.map(v=>v.high));
+    const pad=(max-min||Math.abs(max)*.0001)*.08;
+    const left=12,right=70,top=18,bottom=28,cw=Math.max(1,rect.width-left-right),ch=Math.max(1,rect.height-top-bottom);
+    return {left,top,cw,ch,rightEdge:left+cw,bottom:top+ch,lo:min-pad,hi:max+pad,digits:pairs[activePair].digits,values};
+  }
+  function timeToChartX(timestamp,plot){
+    const values=plot.values;if(!values?.length)return plot.left;
+    if(values.length===1)return plot.left+plot.cw/2;
+    let low=0,high=values.length-1;
+    while(low<high){const mid=(low+high)>>1;if(values[mid].timestamp<timestamp)low=mid+1;else high=mid;}
+    const right=low,left=Math.max(0,right-1),a=values[left].timestamp,b=values[right].timestamp;
+    const fraction=b===a?0:Math.max(0,Math.min(1,(timestamp-a)/(b-a)));
+    const index=left+(right-left)*fraction;
+    return plot.left+(index/(values.length-1))*plot.cw;
+  }
+  function priceToChartY(price,plot){return plot.top+(plot.hi-price)/(plot.hi-plot.lo)*plot.ch;}
+  function drawingPoint(d,plot,which){
+    const suffix=which===1?"1":"2",time=d["time"+suffix],price=d["price"+suffix];
+    if(Number.isFinite(time)&&Number.isFinite(price))return {x:timeToChartX(time,plot),y:priceToChartY(price,plot)};
+    return {x:plot.left+(d["x"+suffix]??d.x1)*plot.cw,y:plot.top+(d["y"+suffix]??d.y1)*plot.ch};
+  }
+  function attachDrawingAnchors(d,p1,p2,p3){
+    const plot=currentDrawingPlot();if(!plot?.values.length)return;
+    const capture=p=>{
+      const index=Math.max(0,Math.min(plot.values.length-1,Math.round(p.x*(plot.values.length-1))));
+      return {time:plot.values[index].timestamp,price:plot.hi-p.y*(plot.hi-plot.lo)};
+    };
+    const a=capture(p1),b=capture(p2||p1);
+    d.time1=a.time;d.price1=a.price;d.time2=b.time;d.price2=b.price;
+    if(p3){
+      const c=capture(p3),ratio=Math.abs(p2.x-p1.x)<.0001?0:(p3.x-p1.x)/(p2.x-p1.x);
+      const basePrice=a.price+(b.price-a.price)*ratio;
+      d.offsetPrice=c.price-basePrice;
+    }
+  }
   function drawChart(){
     const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
     const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -446,7 +488,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const w=rect.width,h=rect.height;ctx.clearRect(0,0,w,h);
     const left=12,right=70,top=18,bottom=28,cw=w-left-right,ch=h-top-bottom;
     if(!chartData.length){ctx.fillStyle="rgba(190,203,226,.72)";ctx.font='13px Vazirmatn, sans-serif';ctx.textAlign="center";ctx.fillText("برای نمایش نمودار M15، اتصال داده را برقرار کن",w/2,h/2);return;}
-    const end=Math.max(0,chartData.length-chartOffset),start=Math.max(0,end-visibleCount),values=chartData.slice(start,end);
+    const values=visibleCandles();
     if(!values.length){ctx.fillStyle="rgba(190,203,226,.72)";ctx.font="13px Vazirmatn, sans-serif";ctx.textAlign="center";ctx.fillText("برای نمایش داده، نمای نمودار را بازنشانی کن",w/2,h/2);return;}
     const min=Math.min(...values.map(v=>v.low)),max=Math.max(...values.map(v=>v.high));
     const pad=(max-min||Math.abs(max)*.0001)*.08,lo=min-pad,hi=max+pad,y=v=>top+(hi-v)/(hi-lo)*ch;
@@ -464,7 +506,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       if(chartType==="area"){ctx.lineTo(left+cw,top+ch);ctx.lineTo(left,top+ch);ctx.closePath();const gradient=ctx.createLinearGradient(0,top,0,top+ch);gradient.addColorStop(0,"rgba(107,139,255,.30)");gradient.addColorStop(1,"rgba(107,139,255,.015)");ctx.fillStyle=gradient;ctx.fill();}
       ctx.beginPath();values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2;if(i===0)ctx.moveTo(cx,y(v.close));else ctx.lineTo(cx,y(v.close));});ctx.strokeStyle="#91a8ff";ctx.lineWidth=1.8;ctx.stroke();
     }
-    const plot={left,top,cw,ch,rightEdge:left+cw,bottom:top+ch,lo,hi,digits:pairs[activePair].digits};
+    const plot={left,top,cw,ch,rightEdge:left+cw,bottom:top+ch,lo,hi,digits:pairs[activePair].digits,values};
     drawings.forEach(d=>renderDrawing(d,plot,ctx));
     if(draftPoint){const px=pointerPosition?.x??(left+draftPoint.x1*cw),py=pointerPosition?.y??(top+draftPoint.y1*ch);renderDrawing({...draftPoint,x2:Math.min(1,Math.max(0,(px-left)/cw)),y2:Math.min(1,Math.max(0,(py-top)/ch))},plot,ctx);}
     if(activeTool==="crosshair"&&pointerPosition){ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(188,201,255,.75)";ctx.beginPath();ctx.moveTo(pointerPosition.x,top);ctx.lineTo(pointerPosition.x,top+ch);ctx.moveTo(left,pointerPosition.y);ctx.lineTo(left+cw,pointerPosition.y);ctx.stroke();ctx.setLineDash([]);}
@@ -474,7 +516,8 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if (d.visible === false) return;
     const px = x => plot.left + x * plot.cw;
     const py = y => plot.top + y * plot.ch;
-    const x1=px(d.x1), y1=py(d.y1), x2=px(d.x2 ?? d.x1), y2=py(d.y2 ?? d.y1);
+    const p1=drawingPoint(d,plot,1),p2=drawingPoint(d,plot,2);
+    const x1=p1.x,y1=p1.y,x2=p2.x,y2=p2.y;
     const selected = drawings.includes(d) && drawings[drawings.indexOf(d)] === selectedDrawing;
     target.save(); target.globalAlpha=Math.max(0.1,Math.min(1,Number(d.opacity??1))); target.strokeStyle=d.color||"#f2c879"; target.fillStyle=d.fillColor||d.color||"#f2c879";
     target.lineWidth=Number(d.width)||1.5; target.setLineDash(d.lineStyle==="dashed"?[7,5]:d.lineStyle==="dotted"?[2,4]:d.type==="measure"?[4,3]:[]);
@@ -482,7 +525,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(d.type==="horizontal"){target.moveTo(plot.left,y1);target.lineTo(plot.rightEdge,y1);}
     else if(d.type==="vertical"){target.moveTo(x1,plot.top);target.lineTo(x1,plot.top+plot.ch);}
     else if(d.type==="text"){target.font=(Number(d.fontSize)||12)+"px Vazirmatn";target.fillStyle=d.color||"#f2c879";target.fillText(d.text||"متن",x1,y1);}
-    else if(d.type==="channel"){const off=(Number(d.offsetY)||0)*plot.ch;target.moveTo(x1,y1);target.lineTo(x2,y2);target.moveTo(x1,y1+off);target.lineTo(x2,y2+off);target.moveTo(x1,y1);target.lineTo(x1,y1+off);target.moveTo(x2,y2);target.lineTo(x2,y2+off);target.stroke();target.save();target.globalAlpha=Number(d.fillOpacity??.10);target.fillStyle=d.fillColor||d.color||"#f2c879";target.beginPath();target.moveTo(x1,y1);target.lineTo(x2,y2);target.lineTo(x2,y2+off);target.lineTo(x1,y1+off);target.closePath();target.fill();target.restore();}
+    else if(d.type==="channel"){const off=Number.isFinite(d.offsetPrice)?py(d.price1+d.offsetPrice)-y1:(Number(d.offsetY)||0)*plot.ch;target.moveTo(x1,y1);target.lineTo(x2,y2);target.moveTo(x1,y1+off);target.lineTo(x2,y2+off);target.moveTo(x1,y1);target.lineTo(x1,y1+off);target.moveTo(x2,y2);target.lineTo(x2,y2+off);target.stroke();target.save();target.globalAlpha=Number(d.fillOpacity??.10);target.fillStyle=d.fillColor||d.color||"#f2c879";target.beginPath();target.moveTo(x1,y1);target.lineTo(x2,y2);target.lineTo(x2,y2+off);target.lineTo(x1,y1+off);target.closePath();target.fill();target.restore();}
     else if(d.type==="fibonacciFan"){[0,.236,.382,.5,.618,.786,1].forEach(level=>{const ey=y1+(y2-y1)*level;target.moveTo(x1,y1);target.lineTo(x2,ey);});}
     else if(d.type==="horizontalRay"){target.moveTo(x1,y1);target.lineTo(plot.rightEdge,y1);}
     else if(d.type==="trend"||d.type==="ray"||d.type==="arrow"||d.type==="measure"){
@@ -570,8 +613,8 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#drawingDelete").addEventListener("click",()=>{if(!selectedDrawing)return;drawings=drawings.filter(d=>d!==selectedDrawing);selectedDrawing=null;persistDrawings();refreshDrawingStylebar();drawChart();});
   const objectListButton=document.createElement("button");objectListButton.type="button";objectListButton.id="openDrawingObjects";objectListButton.textContent="فهرست ترسیم‌ها";objectListButton.className="drawing-object-open";objectListButton.style.cssText="position:fixed;left:18px;bottom:18px;z-index:20;padding:9px 12px;border:1px solid rgba(153,177,220,.2);border-radius:9px;background:rgba(17,29,48,.9);color:#dce6ff;font:10px Vazirmatn;cursor:pointer";document.body.appendChild(objectListButton);objectListButton.addEventListener("click",()=>{$("#drawingObjectPanel").hidden=!$("#drawingObjectPanel").hidden;refreshDrawingObjectList();});
   function findDrawingAt(p){
-    const rect=canvas.getBoundingClientRect(),cw=Math.max(1,rect.width-82),ch=Math.max(1,rect.height-46);
-    const px=p.x*cw+12,py=p.y*ch+18;
+    const plot=currentDrawingPlot();if(!plot)return null;
+    const rect=canvas.getBoundingClientRect(),px=p.x*(rect.width-82)+12,py=p.y*(rect.height-46)+18;
     let best=null,bestDistance=18;
     const distanceToSegment=(ax,ay,bx,by)=>{
       const dx=bx-ax,dy=by-ay,len=dx*dx+dy*dy;
@@ -580,24 +623,31 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     };
     drawings.forEach(d=>{
       if(d.visible===false)return;
-      const x1=12+d.x1*cw,y1=18+d.y1*ch,x2=12+(d.x2??d.x1)*cw,y2=18+(d.y2??d.y1)*ch;
+      const a=drawingPoint(d,plot,1),b=drawingPoint(d,plot,2),x1=a.x,y1=a.y,x2=b.x,y2=b.y;
       for(const [handle,x,y] of [["start",x1,y1],["end",x2,y2]]){
         const distance=Math.hypot(px-x,py-y);
         if(distance<bestDistance){best={drawing:d,handle};bestDistance=distance;}
       }
       const segments=[];
-      if(d.type==="horizontal")segments.push([12,y1,12+cw,y1]);
-      else if(d.type==="ray"){
-        const endX=12+cw,endY=y1+(y2-y1)*(endX-x1)/Math.max(1,x2-x1);
-        segments.push([x1,y1,endX,endY]);
-      }else if(d.type==="vertical")segments.push([x1,18,x1,18+ch]);
-      else if(d.type==="channel"){const off=(Number(d.offsetY)||0)*ch;segments.push([x1,y1,x2,y2],[x1,y1+off,x2,y2+off],[x1,y1,x1,y1+off],[x2,y2,x2,y2+off]);}
-      else if(d.type==="fibonacciFan"){[0,.236,.382,.5,.618,.786,1].forEach(level=>segments.push([x1,y1,x2,y1+(y2-y1)*level]));}
-      else if(d.type==="text"){segments.push([x1-5,y1-12,x1+45,y1-12]);}
-      else if(d.type==="horizontalRay")segments.push([x1,y1,12+cw,y1]);
+      if(d.type==="horizontal")segments.push([plot.left,y1,plot.rightEdge,y1]);
+      else if(d.type==="vertical")segments.push([x1,plot.top,x1,plot.bottom]);
+      else if(d.type==="ray"||d.type==="trend"){
+        const dx=x2-x1,dy=y2-y1;
+        if(Math.abs(dx)>.001){segments.push([d.type==="ray"&&dx>0?x1:plot.left,d.type==="ray"&&dx>0?y1: y1+(plot.left-x1)*dy/dx,d.type==="ray"&&dx<0?x1:plot.rightEdge,d.type==="ray"&&dx<0?y1:y1+(plot.rightEdge-x1)*dy/dx]);}
+        else segments.push([x1,plot.top,x1,plot.bottom]);
+      }else if(d.type==="horizontalRay")segments.push([x1,y1,plot.rightEdge,y1]);
+      else if(d.type==="channel"){
+        const off=Number.isFinite(d.offsetPrice)?priceToChartY(d.price1+d.offsetPrice,plot)-y1:(Number(d.offsetY)||0)*plot.ch;
+        segments.push([x1,y1,x2,y2],[x1,y1+off,x2,y2+off],[x1,y1,x1,y1+off],[x2,y2,x2,y2+off]);
+      }else if(d.type==="fibonacciFan"){
+        [0,.236,.382,.5,.618,.786,1].forEach(level=>segments.push([x1,y1,x2,y1+(y2-y1)*level]));
+      }else if(d.type==="text")segments.push([x1-5,y1-12,x1+55,y1-12]);
       else if(d.type==="trend"||d.type==="arrow"||d.type==="measure")segments.push([x1,y1,x2,y2]);
       else if(d.type==="rectangle"||d.type==="ellipse")segments.push([x1,y1,x2,y1],[x2,y1,x2,y2],[x2,y2,x1,y2],[x1,y2,x1,y1]);
-      else if(d.type==="fibonacci")for(const level of DEFAULT_FIBONACCI_LEVELS){const yy=y1+(y2-y1)*level;segments.push([Math.min(x1,x2),yy,Math.max(x1,x2),yy]);}
+      else if(d.type==="fibonacci"){
+        const levels=Array.isArray(d.levels)&&d.levels.length?d.levels:DEFAULT_FIBONACCI_LEVELS;
+        levels.forEach(level=>{const yy=y1+(y2-y1)*level;segments.push([Math.min(x1,x2),yy,Math.max(x1,x2),yy]);});
+      }
       segments.forEach(seg=>{const distance=distanceToSegment(...seg);if(distance<bestDistance){best={drawing:d,handle:null};bestDistance=distance;}});
     });
     return best;
@@ -609,6 +659,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       const p=chartPoint(event);
       if(dragHandle==="move"&&dragLastPoint){const dx=p.x-dragLastPoint.x,dy=p.y-dragLastPoint.y,oldX2=selectedDrawing.x2??selectedDrawing.x1,oldY2=selectedDrawing.y2??selectedDrawing.y1;selectedDrawing.x1+=dx;selectedDrawing.y1+=dy;selectedDrawing.x2=oldX2+dx;selectedDrawing.y2=oldY2+dy;}
       else{const prefix=dragHandle==="start"?"1":"2";selectedDrawing["x"+prefix]=p.x;selectedDrawing["y"+prefix]=p.y;}
+      attachDrawingAnchors(selectedDrawing,{x:selectedDrawing.x1,y:selectedDrawing.y1},{x:selectedDrawing.x2??selectedDrawing.x1,y:selectedDrawing.y2??selectedDrawing.y1});
       dragLastPoint=p;drawChart();return;
     }
     if(draftPoint){drawChart();return;}
@@ -635,12 +686,12 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     }
     if(activeTool==="horizontal"||activeTool==="vertical"||activeTool==="horizontalRay"||activeTool==="text"){
       const item={type:activeTool,x1:p.x,y1:p.y,x2:p.x,y2:p.y,text:activeTool==="text"?"متن":undefined,color:"#22c55e",width:1.5,lineStyle:"solid",visible:true,locked:false};
-      drawings.push(item);selectedDrawing=item;refreshDrawingStylebar();persistDrawings();drawChart();return;
+      attachDrawingAnchors(item,p,p);drawings.push(item);selectedDrawing=item;refreshDrawingStylebar();persistDrawings();drawChart();return;
     }
     if(!draftPoint){draftPoint={type:activeTool,x1:p.x,y1:p.y,x2:p.x,y2:p.y,color:"#22c55e",width:1.5,lineStyle:"solid"};notify("نقطه دوم را روی نمودار انتخاب کن.");}
     else if(activeTool==="channel"&&draftPoint.type==="channel"&&!draftPoint.secondPoint){draftPoint.x2=p.x;draftPoint.y2=p.y;draftPoint.secondPoint=true;notify("نقطه سوم را برای تعیین عرض کانال انتخاب کن.");drawChart();}
     else{
-      const item={...draftPoint,x2:draftPoint.type==="channel"?draftPoint.x2:p.x,y2:draftPoint.type==="channel"?draftPoint.y2:p.y,offsetY:draftPoint.type==="channel"?p.y-(draftPoint.y1+(draftPoint.y2-draftPoint.y1)*((p.x-draftPoint.x1)/(Math.abs(draftPoint.x2-draftPoint.x1)<.0001?.0001:draftPoint.x2-draftPoint.x1))):0,visible:true,locked:false};delete item.secondPoint;drawings.push(item);selectedDrawing=item;draftPoint=null;refreshDrawingStylebar();
+      const item={...draftPoint,x2:draftPoint.type==="channel"?draftPoint.x2:p.x,y2:draftPoint.type==="channel"?draftPoint.y2:p.y,offsetY:draftPoint.type==="channel"?p.y-(draftPoint.y1+(draftPoint.y2-draftPoint.y1)*((p.x-draftPoint.x1)/(Math.abs(draftPoint.x2-draftPoint.x1)<.0001?.0001:draftPoint.x2-draftPoint.x1))):0,visible:true,locked:false};delete item.secondPoint;attachDrawingAnchors(item,{x:item.x1,y:item.y1},{x:item.x2,y:item.y2},item.type==="channel"?p:null);drawings.push(item);selectedDrawing=item;draftPoint=null;refreshDrawingStylebar();
       persistDrawings();drawChart();notify("ترسیم روی نمودار ذخیره شد.");
     }
   });
