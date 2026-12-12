@@ -9,6 +9,8 @@ on:
       - "index.html"
       - "styles.css"
       - "fibonacci.js"
+      - "indicators.js"
+      - "preload.cjs"
       - "electron-main.js"
       - "package.json"
       - ".github/workflows/windows-exe.yml"
