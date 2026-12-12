@@ -79,6 +79,11 @@
   <label>متن <input type="text" id="drawingText" maxlength="80" placeholder="متن ترسیم" style="width:110px;background:#111d30;color:#e8edff;border:1px solid rgba(180,198,230,.2);border-radius:6px;padding:5px;font:9px Vazirmatn"></label>
   <label>رنگ زمینه <input type="color" id="drawingFillColor" value="#22c55e" aria-label="رنگ زمینه ترسیم"></label>
   <label>شفافیت <input type="range" id="drawingFillOpacity" min="0" max="0.5" step="0.01" value="0.12" style="width:65px"></label>
+  <label>شفافیت خط <input type="range" id="drawingOpacity" min="0.1" max="1" step="0.05" value="1" style="width:65px"></label>
+  <label>اندازه متن <input type="number" id="drawingFontSize" min="8" max="48" value="12" style="width:48px;background:#111d30;color:#e8edff;border:1px solid rgba(180,198,230,.2);border-radius:6px;padding:4px"></label>
+  <label>سطوح فیبوناچی <input type="text" id="drawingFibLevels" value="0,0.236,0.382,0.5,0.618,0.786,1" title="نسبت‌ها را با کاما جدا کن" style="width:150px;background:#111d30;color:#e8edff;border:1px solid rgba(180,198,230,.2);border-radius:6px;padding:4px"></label>
+  <label><input type="checkbox" id="drawingExtendLeft"> امتداد چپ</label>
+  <label><input type="checkbox" id="drawingExtendRight"> امتداد راست</label>
   <label>ضخامت <select id="drawingWidth"><option value="1">۱</option><option value="1.5" selected>۱٫۵</option><option value="2">۲</option><option value="3">۳</option><option value="4">۴</option></select></label>
   <label>نوع خط <select id="drawingLineStyle"><option value="solid">پیوسته</option><option value="dashed">خط‌چین</option><option value="dotted">نقطه‌ای</option></select></label>
   <button type="button" id="drawingVisibility" title="مخفی/نمایش">◉</button>
