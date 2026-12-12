@@ -47,7 +47,7 @@ test("local API health and static UI respond", async () => {
   assert.equal(health.status, 200);
   const healthBody=await health.json();
   assert.equal(healthBody.ok, true);
-  assert.deepEqual(healthBody.timeframes,["1m","5m","15m","30m","1h","4h","1d"]);
+  assert.deepEqual(healthBody.timeframes,["1m","5m","15m","30m","1h","2h","4h","1d","1w","1month"]);
 
   const page = await fetch(baseUrl + "/");
   assert.equal(page.status, 200);
@@ -59,7 +59,7 @@ test("invalid pair, side, and day ranges are rejected before provider access", a
     ["/api/candles?pair=not-a-pair", "unsupported pair"],
     ["/api/candles?pair=eurusd&side=mid", "unsupported price side"],
     ["/api/candles?pair=eurusd&days=0", "zero days"],
-    ["/api/candles?pair=eurusd&days=15", "more than fourteen days"],
+    ["/api/candles?pair=eurusd&days=367", "more than one year"],
     ["/api/candles?pair=eurusd&days=1.5", "fractional days"],
     ["/api/candles?pair=eurusd&days=abc", "non-numeric days"],
     ["/api/candles?pair=eurusd&timeframe=1w", "unsupported Dukascopy timeframe"]
@@ -88,6 +88,15 @@ test("GBP/JPY is accepted by server-side pair validation", async () => {
   assert.doesNotMatch(body.error, /پشتیبانی نمی‌شود/);
 });
 
+test("Dukascopy validates the new 2H and monthly intervals before provider access", async () => {
+  for (const timeframe of ["2h", "1mth"]) {
+    const response = await fetch(baseUrl + "/api/candles?pair=eurusd&timeframe=" + timeframe + "&days=0");
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.match(body.error, /روز/);
+    assert.doesNotMatch(body.error, /تایم‌فریم/);
+  }
+});
 test("Twelve Data endpoint requires a server-side API key", async () => {
   const response = await fetch(baseUrl + "/api/twelvedata/candles?pair=EUR%2FUSD&interval=15min");
   assert.equal(response.status, 503);
