@@ -253,7 +253,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#timeframes").addEventListener("click",e=>{
     const btn=e.target.closest("button[data-frame]");
     if(!btn||btn.disabled)return;
-    activeFrame=btn.dataset.frame;chartOffset=0;priceScale=null;$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
+    activeFrame=btn.dataset.frame;chartOffset=0;priceScale=null;$$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
     $("#chartFrame").textContent=frameNames[activeFrame];$("#currentTimeframeLabel").textContent=frameNames[activeFrame]+" · UTC";loadPairData();
   });
   $("#priceSide").addEventListener("change",e=>{currentSide=e.target.value==="ask"?"ask":"bid";loadPairData();});
