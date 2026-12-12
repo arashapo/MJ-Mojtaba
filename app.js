@@ -421,10 +421,14 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     target.lineWidth=Number(d.width)||1.5; target.setLineDash(d.lineStyle==="dashed"?[7,5]:d.lineStyle==="dotted"?[2,4]:d.type==="measure"?[4,3]:[]);
     target.beginPath();
     if(d.type==="horizontal"){target.moveTo(plot.left,y1);target.lineTo(plot.rightEdge,y1);}
-    else if(d.type==="trend"||d.type==="ray"||d.type==="measure"){
+    else if(d.type==="vertical"){target.moveTo(x1,plot.top);target.lineTo(x1,plot.top+plot.ch);}
+    else if(d.type==="horizontalRay"){target.moveTo(x1,y1);target.lineTo(plot.rightEdge,y1);}
+    else if(d.type==="trend"||d.type==="ray"||d.type==="arrow"||d.type==="measure"){
       target.moveTo(x1,y1);target.lineTo(d.type==="ray"?plot.rightEdge:x2,d.type==="ray"?(y1+(y2-y1)*(plot.rightEdge-x1)/Math.max(1,x2-x1)):y2);
+      if(d.type==="arrow"){const angle=Math.atan2(y2-y1,x2-x1),head=9;target.moveTo(x2,y2);target.lineTo(x2-head*Math.cos(angle-.45),y2-head*Math.sin(angle-.45));target.moveTo(x2,y2);target.lineTo(x2-head*Math.cos(angle+.45),y2-head*Math.sin(angle+.45));}
       if(d.type==="measure"){const p1=plot.hi-d.y1*(plot.hi-plot.lo),p2=plot.hi-d.y2*(plot.hi-plot.lo),delta=p2-p1,pct=p1?delta/p1*100:0;target.fillText("Δ "+delta.toFixed(plot.digits)+" ("+(pct>=0?"+":"")+pct.toFixed(2)+"%)",(x1+x2)/2,(y1+y2)/2-7);}
     } else if(d.type==="rectangle"){target.rect(x1,y1,x2-x1,y2-y1);target.fill();target.stroke();}
+    else if(d.type==="ellipse"){target.ellipse((x1+x2)/2,(y1+y2)/2,Math.max(1,Math.abs(x2-x1)/2),Math.max(1,Math.abs(y2-y1)/2),0,0,Math.PI*2);target.fill();target.stroke();}
     else if(d.type==="fibonacci"){
       const levels=DEFAULT_FIBONACCI_LEVELS;
       const labels=levels.map(level=>String(Number((level*100).toFixed(1))));
@@ -454,7 +458,15 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}
     catch(_){notify("ذخیره ترسیم‌ها در این مرورگر ممکن نشد.");}
   }
-  function refreshDrawingStylebar(){
+  function refreshDrawingObjectList(){
+    const holder=$("#drawingObjectList");if(!holder)return;
+    if(!drawings.length){holder.innerHTML='<div class="drawing-object-empty">هنوز ترسیمی وجود ندارد.</div>';return;}
+    holder.innerHTML=drawings.map((d,i)=>'<button type="button" class="drawing-object-row'+(d===selectedDrawing?' active':'')+'" data-drawing-index="'+i+'"><i class="drawing-object-dot" style="background:'+(d.color||"#f2c879")+'"></i><span>'+({trend:"خط روند",horizontal:"خط افقی",vertical:"خط عمودی",horizontalRay:"نیم‌خط افقی",ray:"نیم‌خط",arrow:"پیکان",rectangle:"مستطیل",ellipse:"بیضی",fibonacci:"فیبوناچی",measure:"اندازه‌گیری"}[d.type]||"ترسیم")+(d.visible===false?" · مخفی":"")+(d.locked?" · قفل":"")+"</span></button>").join("");
+  }
+  $("#drawingObjectList").addEventListener("click",event=>{const button=event.target.closest("[data-drawing-index]");if(!button)return;selectedDrawing=drawings[Number(button.dataset.drawingIndex)]||null;refreshDrawingStylebar();drawChart();});
+  $("#closeDrawingObjects").addEventListener("click",()=>$("#drawingObjectPanel").hidden=true);
+    function refreshDrawingStylebar(){
+    refreshDrawingObjectList();
     const bar=$("#drawingStylebar");if(!bar)return;
     bar.hidden=!selectedDrawing;
     if(!selectedDrawing)return;
@@ -476,6 +488,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#drawingVisibility").addEventListener("click",()=>{if(selectedDrawing)updateSelectedDrawing("visible",selectedDrawing.visible===false);});
   $("#drawingLock").addEventListener("click",()=>{if(selectedDrawing)updateSelectedDrawing("locked",!selectedDrawing.locked);});
   $("#drawingDelete").addEventListener("click",()=>{if(!selectedDrawing)return;drawings=drawings.filter(d=>d!==selectedDrawing);selectedDrawing=null;persistDrawings();refreshDrawingStylebar();drawChart();});
+  const objectListButton=document.createElement("button");objectListButton.type="button";objectListButton.id="openDrawingObjects";objectListButton.textContent="فهرست ترسیم‌ها";objectListButton.className="drawing-object-open";objectListButton.style.cssText="position:fixed;left:18px;bottom:18px;z-index:20;padding:9px 12px;border:1px solid rgba(153,177,220,.2);border-radius:9px;background:rgba(17,29,48,.9);color:#dce6ff;font:10px Vazirmatn;cursor:pointer";document.body.appendChild(objectListButton);objectListButton.addEventListener("click",()=>{$("#drawingObjectPanel").hidden=!$("#drawingObjectPanel").hidden;refreshDrawingObjectList();});
   function findDrawingAt(p){
     const rect=canvas.getBoundingClientRect(),cw=Math.max(1,rect.width-82),ch=Math.max(1,rect.height-46);
     const px=p.x*cw+12,py=p.y*ch+18;
@@ -497,8 +510,10 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       else if(d.type==="ray"){
         const endX=12+cw,endY=y1+(y2-y1)*(endX-x1)/Math.max(1,x2-x1);
         segments.push([x1,y1,endX,endY]);
-      }else if(d.type==="trend"||d.type==="measure")segments.push([x1,y1,x2,y2]);
-      else if(d.type==="rectangle")segments.push([x1,y1,x2,y1],[x2,y1,x2,y2],[x2,y2,x1,y2],[x1,y2,x1,y1]);
+      }else if(d.type==="vertical")segments.push([x1,18,x1,18+ch]);
+      else if(d.type==="horizontalRay")segments.push([x1,y1,12+cw,y1]);
+      else if(d.type==="trend"||d.type==="arrow"||d.type==="measure")segments.push([x1,y1,x2,y2]);
+      else if(d.type==="rectangle"||d.type==="ellipse")segments.push([x1,y1,x2,y1],[x2,y1,x2,y2],[x2,y2,x1,y2],[x1,y2,x1,y1]);
       else if(d.type==="fibonacci")for(const level of DEFAULT_FIBONACCI_LEVELS){const yy=y1+(y2-y1)*level;segments.push([Math.min(x1,x2),yy,Math.max(x1,x2),yy]);}
       segments.forEach(seg=>{const distance=distanceToSegment(...seg);if(distance<bestDistance){best={drawing:d,handle:null};bestDistance=distance;}});
     });
@@ -531,8 +546,8 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       else notify("ابتدا یک ترسیم را با ابزار انتخاب انتخاب کن.");
       return;
     }
-    if(activeTool==="horizontal"){
-      const item={type:"horizontal",x1:p.x,y1:p.y,x2:p.x,y2:p.y,color:"#22c55e",width:1.5,lineStyle:"solid",visible:true,locked:false};
+    if(activeTool==="horizontal"||activeTool==="vertical"){
+      const item={type:activeTool,x1:p.x,y1:p.y,x2:p.x,y2:p.y,color:"#22c55e",width:1.5,lineStyle:"solid",visible:true,locked:false};
       drawings.push(item);selectedDrawing=item;refreshDrawingStylebar();persistDrawings();drawChart();return;
     }
     if(!draftPoint){draftPoint={type:activeTool,x1:p.x,y1:p.y,x2:p.x,y2:p.y,color:"#22c55e",width:1.5,lineStyle:"solid"};notify("نقطه دوم را روی نمودار انتخاب کن.");}
