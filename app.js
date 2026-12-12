@@ -457,6 +457,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   }
   let selectedDrawing = null;
   let dragHandle = null;
+  let dragLastPoint = null;
   function persistDrawings(){
     try{localStorage.setItem("mj-drawings-"+activePair,JSON.stringify(drawings));}
     catch(_){notify("ذخیره ترسیم‌ها در این مرورگر ممکن نشد.");}
@@ -533,21 +534,23 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   canvas.addEventListener("pointermove",event=>{
     pointerPosition={x:event.clientX-canvas.getBoundingClientRect().left,y:event.clientY-canvas.getBoundingClientRect().top};
     if(dragHandle&&selectedDrawing){
-      const p=chartPoint(event),prefix=dragHandle==="start"?"1":"2";
-      selectedDrawing["x"+prefix]=p.x;selectedDrawing["y"+prefix]=p.y;
-      drawChart();return;
+      const p=chartPoint(event);
+      if(dragHandle==="move"&&dragLastPoint){const dx=p.x-dragLastPoint.x,dy=p.y-dragLastPoint.y;selectedDrawing.x1+=dx;selectedDrawing.y1+=dy;selectedDrawing.x2=(selectedDrawing.x2??selectedDrawing.x1)+dx;selectedDrawing.y2=(selectedDrawing.y2??selectedDrawing.y1)+dy;}
+      else{const prefix=dragHandle==="start"?"1":"2";selectedDrawing["x"+prefix]=p.x;selectedDrawing["y"+prefix]=p.y;}
+      dragLastPoint=p;drawChart();return;
     }
     if(draftPoint){drawChart();return;}
     if(activeTool==="crosshair"||activeTool==="cursor")drawChart();
   });
-  canvas.addEventListener("pointerup",()=>{if(dragHandle){dragHandle=null;persistDrawings();notify("نقطه ترسیم ذخیره شد.");}});
+  canvas.addEventListener("pointerup",()=>{if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();notify("ترسیم ذخیره شد.");}});
+  canvas.addEventListener("pointercancel",()=>{if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();drawChart();}});
   canvas.addEventListener("pointerleave",()=>{pointerPosition=null;if(activeTool==="crosshair"&&!dragHandle)drawChart();});
   canvas.addEventListener("pointerdown",event=>{
     if(!chartData.length)return;
     const p=chartPoint(event);
     if(activeTool==="cursor"){
       const hit=findDrawingAt(p);
-      selectedDrawing=hit?.drawing||null;dragHandle=hit?.drawing?.locked?null:(hit?.handle||null);refreshDrawingStylebar();
+      selectedDrawing=hit?.drawing||null;dragHandle=hit?.drawing?.locked?null:(hit?(hit.handle||"move"):null);dragLastPoint=hit?p:null;refreshDrawingStylebar();
       if(dragHandle)canvas.setPointerCapture?.(event.pointerId);
       drawChart();return;
     }
