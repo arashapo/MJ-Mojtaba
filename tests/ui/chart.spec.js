@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   page.on("pageerror", error => console.log("UI_PAGE_ERROR:", error.message));
   page.on("console", message => { if (message.type() === "error") console.log("UI_CONSOLE_ERROR:", message.text()); });
   page.on("requestfailed", request => console.log("UI_REQUEST_FAILED:", request.url(), request.failure()?.errorText));
-  await page.route(/\\/api\\/candles(?:\\?|$)/, route => route.fulfill({
+  await page.route(/\/api\/candles(?:\?|$)/, route => route.fulfill({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({ source: "UI fixture", pair: "EUR/USD", timeframe: "15m", candles })
