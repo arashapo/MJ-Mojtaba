@@ -170,6 +170,9 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   renderSourcePairs();
   $("#dataProvider").addEventListener("change",event=>{
     activeSource=["candl","twelveData"].includes(event.target.value)?event.target.value:"dukascopy";
+    if(activeSource!=="twelveData")activeFrame="15m";
+    $("#timeframes button").forEach(button=>button.classList.toggle("active",button.dataset.frame===activeFrame));
+    $("#chartFrame").textContent=frameNames[activeFrame];
     try{localStorage.setItem("mj-data-source",activeSource);}catch(_){}
     const nextPair=sourcePairs[activeSource].includes(activePair)?activePair:sourcePairs[activeSource][0];
     renderSourcePairs();selectPair(nextPair);
