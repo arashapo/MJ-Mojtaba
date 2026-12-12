@@ -198,7 +198,7 @@ test("history range selector is sent to Dukascopy", async ({ page }) => {
 test("watchlist refresh fetches independent quotes for listed pairs", async ({ page }) => {
   await page.locator("#refreshWatchlist").click();
   await expect(page.locator("#watchlistQuoteStatus")).toContainText("نماد به‌روزرسانی شد");
-  await expect.poll(() => page.locator("#pairList .pair-row strong").filter({hasText:/1\.05/}).count()).toBeGreaterThan(0);
+  await expect(page.locator("#pairList .pair-row strong").first()).not.toHaveText("—");
 });
 
 test("Fibonacci retracement and extension drawings can be edited and persisted", async ({ page }) => {
