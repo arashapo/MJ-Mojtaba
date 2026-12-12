@@ -103,3 +103,25 @@ test("browser mode explains server-side API key configuration", async ({ page })
   await page.locator('[data-settings-tab="data"]').click();
   await expect(page.locator("#browserKeySettings")).toBeVisible();
 });
+
+
+test("drawing JSON import and export work", async ({ page }) => {
+  const drawing = {
+    type: "horizontal",
+    x1: 0.1, y1: 0.4, x2: 0.9, y2: 0.4,
+    color: "#22aa88", width: 2, visible: true, locked: false
+  };
+  await page.locator("#importDrawingFile").setInputFiles({
+    name: "drawings.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ schemaVersion: 1, drawings: [drawing] }))
+  });
+  await expect.poll(() => page.evaluate(() => {
+    const items = JSON.parse(localStorage.getItem("mj-drawings-EUR/USD") || "[]");
+    return items.at(-1)?.color;
+  })).toBe("#22aa88");
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#exportDrawings").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain("MJ-drawings-EUR-USD");
+});
