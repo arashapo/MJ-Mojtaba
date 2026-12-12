@@ -36,17 +36,31 @@ async function loadSavedTwelveDataKey() {
   }
 }
 
+function isTrustedIpcSender(event) {
+  try {
+    const url = new URL(event.senderFrame?.url || "");
+    return url.protocol === "http:" && url.hostname === HOST && url.port === String(PORT) && url.pathname === "/";
+  } catch {
+    return false;
+  }
+}
+
 function registerSecureKeyHandlers() {
-  ipcMain.handle("twelve-data:has-key", () => Boolean(process.env.TWELVE_DATA_API_KEY));
-  ipcMain.handle("twelve-data:set-key", async (_event, value) => {
+  ipcMain.handle("twelve-data:has-key", event => {
+    if (!isTrustedIpcSender(event)) throw new Error("درخواست غیرمجاز است.");
+    return Boolean(process.env.TWELVE_DATA_API_KEY);
+  });
+  ipcMain.handle("twelve-data:set-key", async (event, value) => {
+    if (!isTrustedIpcSender(event)) throw new Error("درخواست غیرمجاز است.");
     const key = String(value || "").trim();
     if (key.length < 8 || key.length > 256) throw new Error("کلید واردشده معتبر نیست.");
     if (!safeStorage.isEncryptionAvailable()) throw new Error("رمزگذاری امن سیستم در دسترس نیست.");
-    await writeFile(keyFile, safeStorage.encryptString(key));
+    await writeFile(keyFile, safeStorage.encryptString(key), { mode: 0o600 });
     process.env.TWELVE_DATA_API_KEY = key;
     return true;
   });
-  ipcMain.handle("twelve-data:clear-key", async () => {
+  ipcMain.handle("twelve-data:clear-key", async event => {
+    if (!isTrustedIpcSender(event)) throw new Error("درخواست غیرمجاز است.");
     try { await unlink(keyFile); } catch {}
     delete process.env.TWELVE_DATA_API_KEY;
     return true;
@@ -81,6 +95,9 @@ async function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) shell.openExternal(url);
     return { action: "deny" };
+  });  mainWindow.webContents.on("will-navigate", event => {
+    const target = new URL(event.url);
+    if (target.protocol !== "http:" || target.hostname !== HOST || target.port !== String(PORT)) event.preventDefault();
   });
   await mainWindow.loadURL(`http://${HOST}:${PORT}`);
 }
