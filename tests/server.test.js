@@ -89,7 +89,7 @@ test("GBP/JPY is accepted by server-side pair validation", async () => {
 });
 
 test("Dukascopy validates the new 2H and monthly intervals before provider access", async () => {
-  for (const timeframe of ["2h", "1mth"]) {
+  for (const timeframe of ["2h", "1w", "1mth"]) {
     const response = await fetch(baseUrl + "/api/candles?pair=eurusd&timeframe=" + timeframe + "&days=0");
     const body = await response.json();
     assert.equal(response.status, 400);
