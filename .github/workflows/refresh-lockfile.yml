@@ -22,7 +22,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             git fetch origin main
-            git reset --hard origin/main
+            git reset --hard FETCH_HEAD
             npm install --package-lock-only --ignore-scripts --no-audit --no-fund
             test -f package-lock.json
             git add package-lock.json
