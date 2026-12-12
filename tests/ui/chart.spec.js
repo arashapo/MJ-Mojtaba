@@ -240,3 +240,16 @@ test("all drawing tools create and persist their supported object types", async 
   const types = await page.evaluate(() => JSON.parse(localStorage.getItem("mj-drawings-EUR/USD") || "[]").map(item => item.type));
   for (const [tool] of tools) expect(types).toContain(tool);
 });
+
+test("custom date range is sent to the historical data source", async ({ page }) => {
+  let requested = "";
+  await page.route("**/api/candles**", async route => {
+    requested = route.request().url();
+    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({source:"UI fixture",candles})});
+  });
+  await page.locator("#historyFrom").fill("2026-01-01");
+  await page.locator("#historyTo").fill("2026-01-31");
+  await page.locator("#applyHistoryRange").click();
+  await expect.poll(() => requested).toContain("from=2026-01-01");
+  await expect.poll(() => requested).toContain("to=2026-01-31");
+});
