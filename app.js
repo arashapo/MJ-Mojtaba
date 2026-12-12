@@ -535,7 +535,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     pointerPosition={x:event.clientX-canvas.getBoundingClientRect().left,y:event.clientY-canvas.getBoundingClientRect().top};
     if(dragHandle&&selectedDrawing){
       const p=chartPoint(event);
-      if(dragHandle==="move"&&dragLastPoint){const dx=p.x-dragLastPoint.x,dy=p.y-dragLastPoint.y;selectedDrawing.x1+=dx;selectedDrawing.y1+=dy;selectedDrawing.x2=(selectedDrawing.x2??selectedDrawing.x1)+dx;selectedDrawing.y2=(selectedDrawing.y2??selectedDrawing.y1)+dy;}
+      if(dragHandle==="move"&&dragLastPoint){const dx=p.x-dragLastPoint.x,dy=p.y-dragLastPoint.y,oldX2=selectedDrawing.x2??selectedDrawing.x1,oldY2=selectedDrawing.y2??selectedDrawing.y1;selectedDrawing.x1+=dx;selectedDrawing.y1+=dy;selectedDrawing.x2=oldX2+dx;selectedDrawing.y2=oldY2+dy;}
       else{const prefix=dragHandle==="start"?"1":"2";selectedDrawing["x"+prefix]=p.x;selectedDrawing["y"+prefix]=p.y;}
       dragLastPoint=p;drawChart();return;
     }
