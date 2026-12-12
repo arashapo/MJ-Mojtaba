@@ -480,12 +480,27 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const rect=canvas.getBoundingClientRect(),cw=Math.max(1,rect.width-82),ch=Math.max(1,rect.height-46);
     const px=p.x*cw+12,py=p.y*ch+18;
     let best=null,bestDistance=18;
+    const distanceToSegment=(ax,ay,bx,by)=>{
+      const dx=bx-ax,dy=by-ay,len=dx*dx+dy*dy;
+      const t=len?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/len)):0;
+      return Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
+    };
     drawings.forEach(d=>{
       if(d.visible===false)return;
-      for(const [handle,x,y] of [["start",d.x1,d.y1],["end",d.x2??d.x1,d.y2??d.y1]]){
-        const distance=Math.hypot(px-(12+x*cw),py-(18+y*ch));
+      const x1=12+d.x1*cw,y1=18+d.y1*ch,x2=12+(d.x2??d.x1)*cw,y2=18+(d.y2??d.y1)*ch;
+      for(const [handle,x,y] of [["start",x1,y1],["end",x2,y2]]){
+        const distance=Math.hypot(px-x,py-y);
         if(distance<bestDistance){best={drawing:d,handle};bestDistance=distance;}
       }
+      const segments=[];
+      if(d.type==="horizontal")segments.push([12,y1,12+cw,y1]);
+      else if(d.type==="ray"){
+        const endX=12+cw,endY=y1+(y2-y1)*(endX-x1)/Math.max(1,x2-x1);
+        segments.push([x1,y1,endX,endY]);
+      }else if(d.type==="trend"||d.type==="measure")segments.push([x1,y1,x2,y2]);
+      else if(d.type==="rectangle")segments.push([x1,y1,x2,y1],[x2,y1,x2,y2],[x2,y2,x1,y2],[x1,y2,x1,y1]);
+      else if(d.type==="fibonacci")for(const level of DEFAULT_FIBONACCI_LEVELS){const yy=y1+(y2-y1)*level;segments.push([Math.min(x1,x2),yy,Math.max(x1,x2),yy]);}
+      segments.forEach(seg=>{const distance=distanceToSegment(...seg);if(distance<bestDistance){best={drawing:d,handle:null};bestDistance=distance;}});
     });
     return best;
   }
