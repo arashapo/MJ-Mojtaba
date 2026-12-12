@@ -42,7 +42,8 @@
       "!tests{,/**/*}",
       "!docs{,/**/*}",
       "!test{,/**/*}",
-      "!playwright.config.js"
+      "!playwright.config.js",
+      "preload.cjs"
     ],
     "win": {
       "target": [
