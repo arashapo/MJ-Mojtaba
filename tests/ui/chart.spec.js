@@ -1,0 +1,72 @@
+import { test, expect } from "@playwright/test";
+
+const candles = Array.from({ length: 240 }, (_, index) => {
+  const timestamp = Date.UTC(2025, 0, 1) + index * 15 * 60 * 1000;
+  const open = 1.05 + Math.sin(index / 8) * 0.002;
+  const close = open + Math.sin(index / 3) * 0.0008;
+  return {
+    timestamp,
+    open,
+    high: Math.max(open, close) + 0.0005,
+    low: Math.min(open, close) - 0.0005,
+    close,
+    volume: 1 + (index % 9) / 10
+  };
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/candles**", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ source: "UI fixture", pair: "EUR/USD", timeframe: "15m", candles })
+  }));
+  await page.goto("/");
+  await expect.poll(() => page.locator("#price").textContent()).not.toBe("—");
+});
+
+test("chart type, zoom and RSI period controls work", async ({ page }) => {
+  await page.locator("#chartType").selectOption("line");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("mj-chart-type"))).toBe("line");
+  await page.locator("#zoomIn").click();
+  await page.locator("#zoomOut").click();
+  await page.locator("#resetZoom").click();
+  await page.locator("#rsiPeriod").selectOption("21");
+  await expect(page.locator("#rsiPeriodLabel")).toHaveText("21");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("mj-rsi-period"))).toBe("21");
+});
+
+test("settings tabs open and close correctly", async ({ page }) => {
+  await page.locator("#openSettings").click();
+  await expect(page.locator(".settings-modal")).toBeVisible();
+  await page.locator('[data-settings-tab="scales"]').click();
+  await expect(page.locator('[data-settings-page="scales"]')).toBeVisible();
+  await page.locator("#closeSettings").click();
+  await expect(page.locator("#settingsBackdrop")).not.toHaveClass(/open/);
+});
+
+test("drawing style changes persist per currency pair", async ({ page }) => {
+  await page.locator('[data-tool="horizontal"]').click();
+  const canvas = page.locator("#chartCanvas");
+  const bounds = await canvas.boundingBox();
+  await page.mouse.click(bounds.x + 180, bounds.y + 100);
+  await expect(page.locator("#drawingStylebar")).toBeVisible();
+  await page.locator("#drawingColor").fill("#3b82f6");
+  await expect.poll(() => page.evaluate(() => {
+    const items = JSON.parse(localStorage.getItem("mj-drawings-EUR/USD") || "[]");
+    return items.at(-1)?.color;
+  })).toBe("#3b82f6");
+});
+
+test("Dukascopy timeframe selection requests the chosen interval", async ({ page }) => {
+  let requested = "";
+  await page.route("**/api/candles**", async route => {
+    requested = route.request().url();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ source: "UI fixture", pair: "EUR/USD", timeframe: "1H", candles })
+    });
+  });
+  await page.locator('[data-frame="1H"]').click();
+  await expect.poll(() => requested).toContain("timeframe=1h");
+});
