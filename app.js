@@ -73,7 +73,8 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(row){row.querySelector("strong").textContent=priceText(last.close);row.querySelector("em").textContent=(pct>=0?"+":"")+pct.toFixed(3)+"%";row.querySelector("em").className=pct>=0?"up":"down";}
   }
   function showCandlData(pair){
-    const candles=candlCsvByPair.get(pair)||[];
+    const rawCandles=candlCsvByPair.get(pair)||[];
+    const candles=rawCandles.length?resampleCandles(rawCandles,activeFrame):[];
     chartData=candles;
     updatePairNumbers();drawChart();drawVolume();drawRsi();
     $("#dataSource").textContent="Candl Replay · CSV";
@@ -149,29 +150,55 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     $("#candlImportButton").hidden=activeSource!=="candl";
     $("#candlSiteLink").hidden=activeSource!=="candl";
     $("#priceSide").disabled=activeSource!=="dukascopy";
-    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{const f=button.dataset.frame;button.disabled=activeSource==="twelveData"?false:activeSource==="dukascopy"?!["1m","5m","15m","30m","1H","4H","1D"].includes(f):!candlCsvByPair.has(activePair);});
+    $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{const f=button.dataset.frame;const rows=candlCsvByPair.get(activePair)||[];const base=rows.length>1?Math.min(...rows.slice(1).map((row,i)=>row.timestamp-rows[i].timestamp).filter(v=>v>0)):Infinity;button.disabled=activeSource==="twelveData"?false:activeSource==="dukascopy"?!["1m","5m","15m","30m","1H","4H","1D"].includes(f):!rows.length||frameMs[f]<base;});
+  }
+  function parseCsvLine(line){
+    const cells=[];let value="",quoted=false;
+    for(let i=0;i<line.length;i++){
+      const ch=line[i];
+      if(ch==='"'&&quoted&&line[i+1]==='"'){value+='"';i++;}
+      else if(ch==='"')quoted=!quoted;
+      else if(ch===","&&!quoted){cells.push(value.trim());value="";}
+      else value+=ch;
+    }
+    cells.push(value.trim());return cells;
   }
   function parseCandlCsv(text){
-    const lines=text.replace(/^\\uFEFF/,"").trim().split(/\\r?\\n/);
+    const lines=text.replace(/^\uFEFF/,"").trim().split(/\r?\n/);
     if(lines.length<2)throw new Error("فایل CSV خالی یا ناقص است.");
-    const headers=lines.shift().split(",").map(v=>v.trim().replace(/^["']|["']$/g,"").toLowerCase());
-    const idx={time:headers.findIndex(v=>["time","timestamp","date","datetime"].includes(v)),open:headers.indexOf("open"),high:headers.indexOf("high"),low:headers.indexOf("low"),close:headers.indexOf("close")};
-    if(Object.values(idx).some(v=>v<0))throw new Error("ستون‌های time, open, high, low, close در CSV پیدا نشد.");
+    const headers=parseCsvLine(lines.shift()).map(v=>v.trim().toLowerCase());
+    const idx={time:headers.findIndex(v=>["time","timestamp","date","datetime"].includes(v)),open:headers.indexOf("open"),high:headers.indexOf("high"),low:headers.indexOf("low"),close:headers.indexOf("close"),volume:headers.indexOf("volume")};
+    if([idx.time,idx.open,idx.high,idx.low,idx.close].some(v=>v<0))throw new Error("ستون‌های time, open, high, low, close در CSV پیدا نشد.");
     const rows=[];
     for(const line of lines){
       if(!line.trim())continue;
-      const cells=line.split(",").map(v=>v.trim().replace(/^["']|["']$/g,""));
-      let rawTime=cells[idx.time],timestamp=Number(rawTime);
-      if(!Number.isFinite(timestamp)||timestamp<100000000000){
-        const iso=rawTime.includes("T")?rawTime.replace(/Z?$/,"Z"):rawTime.replace(" ","T")+"Z";
-        timestamp=Date.parse(iso);
-      }
-      const candle={timestamp,open:Number(cells[idx.open]),high:Number(cells[idx.high]),low:Number(cells[idx.low]),close:Number(cells[idx.close]),volume:null};
-      if(Number.isFinite(candle.timestamp)&&[candle.open,candle.high,candle.low,candle.close].every(Number.isFinite))rows.push(candle);
+      const cells=parseCsvLine(line);let rawTime=cells[idx.time]||"",timestamp=Number(rawTime);
+      if(Number.isFinite(timestamp)&&timestamp>0){if(timestamp<100000000000)timestamp*=1000;}
+      else timestamp=Date.parse(rawTime.includes("T")?rawTime:rawTime.replace(" ","T")+"Z");
+      const open=Number(cells[idx.open]),high=Number(cells[idx.high]),low=Number(cells[idx.low]),close=Number(cells[idx.close]);
+      const volume=idx.volume>=0&&cells[idx.volume]!==""?Number(cells[idx.volume]):null;
+      if(Number.isFinite(timestamp)&&[open,high,low,close].every(Number.isFinite)&&high>=Math.max(open,close,low)&&low<=Math.min(open,close,high))
+        rows.push({timestamp,open,high,low,close,volume:Number.isFinite(volume)?volume:null});
     }
     rows.sort((a,b)=>a.timestamp-b.timestamp);
-    if(!rows.length)throw new Error("هیچ کندل معتبر در CSV پیدا نشد.");
-    return rows;
+    const unique=rows.filter((row,i)=>i===0||row.timestamp!==rows[i-1].timestamp);
+    if(!unique.length)throw new Error("هیچ کندل معتبر در CSV پیدا نشد.");
+    return unique;
+  }
+  const frameMs={"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1H":3600000,"4H":14400000,"1D":86400000,"1W":604800000};
+  function resampleCandles(rows,frame){
+    const interval=frameMs[frame];if(!interval||rows.length<2)return rows;
+    const base=Math.min(...rows.slice(1).map((row,i)=>row.timestamp-rows[i].timestamp).filter(v=>v>0));
+    if(!Number.isFinite(base)||interval<base)return rows;
+    const groups=new Map();
+    for(const row of rows){
+      let bucket=Math.floor(row.timestamp/interval)*interval;
+      if(frame==="1W"){const d=new Date(row.timestamp);const day=(d.getUTCDay()+6)%7;bucket=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day);}
+      const current=groups.get(bucket);
+      if(!current)groups.set(bucket,{timestamp:bucket,open:row.open,high:row.high,low:row.low,close:row.close,volume:row.volume});
+      else{current.high=Math.max(current.high,row.high);current.low=Math.min(current.low,row.low);current.close=row.close;if(current.volume!==null&&row.volume!==null)current.volume+=row.volume;else current.volume=null;}
+    }
+    return [...groups.values()].sort((a,b)=>a.timestamp-b.timestamp);
   }
   $("#dataProvider").value=activeSource;
   renderSourcePairs();
@@ -193,7 +220,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
       if(file.size>25*1024*1024)throw new Error("حجم فایل باید کمتر از ۲۵ مگابایت باشد.");
       const rows=parseCandlCsv(await file.text());
       candlCsvByPair.set(activePair,rows);
-      showCandlData(activePair);
+      renderSourcePairs();showCandlData(activePair);
       notify(rows.length+" کندل برای "+activePair+" بارگذاری شد.");
     }catch(error){notify("خطا در CSV: "+error.message);}
     event.target.value="";
@@ -201,7 +228,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   function selectPair(pair){
     if(!pairs[pair]||!sourcePairs[activeSource].includes(pair))return;
     try { localStorage.setItem("mj-drawings-" + activePair, JSON.stringify(drawings)); } catch (_) {}
-    activePair=pair;
+    activePair=pair;chartOffset=0;
     try { drawings = JSON.parse(localStorage.getItem("mj-drawings-" + activePair) || "[]"); } catch (_) { drawings = []; }
     draftPoint=null;selectedDrawing=null;refreshDrawingStylebar();
     $("#activePair").textContent=pair;$("#chartPair").textContent=pair;
@@ -588,7 +615,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(activeTool==="crosshair"||activeTool==="cursor")drawChart();
   });
   canvas.addEventListener("pointerup",()=>{if(isPanning){isPanning=false;return;}if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();notify("ترسیم ذخیره شد.");}});
-  canvas.addEventListener("pointercancel",()=>{if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();drawChart();}});
+  canvas.addEventListener("pointercancel",()=>{if(isPanning){isPanning=false;drawChart();}if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();drawChart();}});
   canvas.addEventListener("pointerleave",()=>{pointerPosition=null;if(activeTool==="crosshair"&&!dragHandle)drawChart();});
   canvas.addEventListener("pointerdown",event=>{
     if(!chartData.length)return;
