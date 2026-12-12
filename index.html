@@ -62,15 +62,8 @@
               <div class="instrument-icon">€</div>
               <div><h1 id="chartPair">EUR/USD</h1><p>بازار ارز <span>·</span> <span id="chartFrame">۱۵ دقیقه</span></p></div>
             </div>
-            
-  <label>متن <input type="text" id="drawingText" maxlength="80" placeholder="متن ترسیم" style="width:110px;background:#111d30;color:#e8edff;border:1px solid rgba(180,198,230,.2);border-radius:6px;padding:5px;font:9px Vazirmatn"></label>
-  <label>رنگ زمینه <input type="color" id="drawingFillColor" value="#22c55e" aria-label="رنگ زمینه ترسیم"></label><label>شفافیت <input type="range" id="drawingFillOpacity" min="0" max="0.5" step="0.01" value="0.12" style="width:65px"></label>
-  <label>ضخامت <select id="drawingWidth"><option value="1">۱</option><option value="1.5" selected>۱٫۵</option><option value="2">۲</option><option value="3">۳</option><option value="4">۴</option></select></label>
-  <label>نوع خط <select id="drawingLineStyle"><option value="solid">پیوسته</option><option value="dashed">خط‌چین</option><option value="dotted">نقطه‌ای</option></select></label>
-  <button type="button" id="drawingVisibility" title="مخفی/نمایش">◉</button>
-  <button type="button" id="drawingLock" title="قفل/بازکردن">♙</button>
-  <button type="button" id="drawingDelete" title="حذف ترسیم">⌫</button>
-</div><div class="chart-price"><strong id="price">—</strong><span class="positive" id="change">بدون داده</span></div>
+
+            <div class="chart-price"><strong id="price">—</strong><span class="positive" id="change">بدون داده</span></div>
             <div class="chart-actions"><label class="side-select-label" for="dataProvider">منبع</label><select id="dataProvider" class="side-select" aria-label="انتخاب منبع داده"><option value="dukascopy">Dukascopy</option><option value="candl">Candl Replay</option></select><button class="subtle-button" id="candlImportButton" type="button" hidden>ورود CSV</button><input id="candlCsvFile" type="file" accept=".csv,text/csv" hidden><a class="source-site-link" id="candlSiteLink" href="https://candlreplay.com/" target="_blank" rel="noopener" hidden>سایت</a><label class="side-select-label" for="priceSide">قیمت</label><select id="priceSide" class="side-select"><option value="bid">Bid</option><option value="ask">Ask</option></select><button class="subtle-button" id="indicatorsButton">ƒx اندیکاتورها</button><button class="icon-button" id="fullscreenButton" title="تمام صفحه" aria-label="تمام صفحه">⛶</button><button class="icon-button" title="بیشتر">•••</button></div>
           </div>
 <div class="drawing-stylebar glass" id="drawingStylebar" hidden>
@@ -83,6 +76,15 @@
     <button type="button" data-drawing-color="#f59e0b" title="نارنجی" style="--swatch:#f59e0b"></button>
     <button type="button" data-drawing-color="#a78bfa" title="بنفش" style="--swatch:#a78bfa"></button>
   </div>
+  <label>متن <input type="text" id="drawingText" maxlength="80" placeholder="متن ترسیم" style="width:110px;background:#111d30;color:#e8edff;border:1px solid rgba(180,198,230,.2);border-radius:6px;padding:5px;font:9px Vazirmatn"></label>
+  <label>رنگ زمینه <input type="color" id="drawingFillColor" value="#22c55e" aria-label="رنگ زمینه ترسیم"></label>
+  <label>شفافیت <input type="range" id="drawingFillOpacity" min="0" max="0.5" step="0.01" value="0.12" style="width:65px"></label>
+  <label>ضخامت <select id="drawingWidth"><option value="1">۱</option><option value="1.5" selected>۱٫۵</option><option value="2">۲</option><option value="3">۳</option><option value="4">۴</option></select></label>
+  <label>نوع خط <select id="drawingLineStyle"><option value="solid">پیوسته</option><option value="dashed">خط‌چین</option><option value="dotted">نقطه‌ای</option></select></label>
+  <button type="button" id="drawingVisibility" title="مخفی/نمایش">◉</button>
+  <button type="button" id="drawingLock" title="قفل/بازکردن">♙</button>
+  <button type="button" id="drawingDelete" title="حذف ترسیم">⌫</button>
+</div>
           <div class="data-provenance" id="dataProvenance"><span class="source-pill">منبع داده: <b id="dataSource">Dukascopy</b></span><span class="source-pill">فهرست جفت‌ارزها: <b id="watchlistSource">Dukascopy</b></span><span id="dataStatus">در انتظار اتصال به فید تاریخی</span></div><div class="chart-legend"><span class="legend-green">●</span> O <b id="openVal">—</b> <span class="legend-red">●</span> H <b id="highVal">—</b> <span class="legend-green">●</span> L <b id="lowVal">—</b> <span> C <b id="closeVal">—</b></span></div>
           <div class="chart-wrap"><canvas id="chartCanvas" aria-label="نمودار کندل تاریخی ۱۵ دقیقه‌ای"></canvas><div class="chart-watermark">MJ<span>•</span></div><div class="chart-tooltip" id="chartTooltip">داده‌ای دریافت نشده است</div></div>
           <div class="chart-bottom"><span id="lastCandleTime">آخرین کندل: —</span><span>تایم‌فریم ثابت: M15 · UTC</span></div>
