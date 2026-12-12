@@ -241,6 +241,38 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   });
 
 
+  const chartDefaults={ohlc:true,symbolName:true,provenance:true,legend:true,lastTime:true,priceScale:true,timeScale:true,lastPrice:true,scaleFont:10,horizontalGrid:true,verticalGrid:true,upColor:"#43e0b0",downColor:"#ff8298"};
+  let chartSettings={...chartDefaults};
+  try{chartSettings={...chartDefaults,...JSON.parse(localStorage.getItem("mj-chart-settings")||"{}")};}catch(_){}
+  function saveChartSettings(){try{localStorage.setItem("mj-chart-settings",JSON.stringify(chartSettings));}catch(_){}}
+  function syncChartSettings(){
+    const ids={settingOhlc:"ohlc",settingSymbolName:"symbolName",settingProvenance:"provenance",settingLegend:"legend",settingLastTime:"lastTime",settingPriceScale:"priceScale",settingTimeScale:"timeScale",settingLastPrice:"lastPrice",settingHorizontalGrid:"horizontalGrid",settingVerticalGrid:"verticalGrid"};
+    Object.entries(ids).forEach(([id,key])=>{const el=$("#"+id);if(el)el.checked=!!chartSettings[key];});
+    $("#settingScaleFont").value=String(chartSettings.scaleFont);
+    $("#settingUpColor").value=chartSettings.upColor;$("#settingDownColor").value=chartSettings.downColor;
+    $("#settingPriceSide").value=currentSide;
+    const bind=(id,key,read)=>{const el=$("#"+id);if(!el)return;el.addEventListener("change",()=>{chartSettings[key]=read(el);saveChartSettings();applyChartSettings();});};
+    Object.entries(ids).forEach(([id,key])=>bind(id,key,el=>el.checked));
+    bind("settingScaleFont","scaleFont",el=>Number(el.value));
+    bind("settingUpColor","upColor",el=>el.value);bind("settingDownColor","downColor",el=>el.value);
+    $("#settingPriceSide").addEventListener("change",e=>{$("#priceSide").value=e.target.value;$("#priceSide").dispatchEvent(new Event("change",{bubbles:true}));});
+  }
+  function applyChartSettings(){
+    $("#dataProvenance")?.toggleAttribute("hidden",!chartSettings.provenance);
+    $(".chart-legend")?.toggleAttribute("hidden",!chartSettings.legend);
+    $("#lastCandleTime")?.toggleAttribute("hidden",!chartSettings.lastTime);
+    $("#chartPair")?.toggleAttribute("hidden",!chartSettings.symbolName);
+    if(!chartSettings.ohlc){["openVal","highVal","lowVal","closeVal"].forEach(id=>$("#"+id)?.closest(".chart-legend")?.toggleAttribute("hidden",true));}
+    else if(chartSettings.legend){$(".chart-legend")?.toggleAttribute("hidden",false);}
+    drawChart();
+  }
+  document.querySelectorAll("[data-settings-tab]").forEach(tab=>tab.addEventListener("click",()=>{
+    document.querySelectorAll("[data-settings-tab]").forEach(x=>x.classList.toggle("active",x===tab));
+    document.querySelectorAll("[data-settings-page]").forEach(page=>{const active=page.dataset.settingsPage===tab.dataset.settingsTab;page.hidden=!active;page.classList.toggle("active",active);});
+  }));
+  syncChartSettings();
+  applyChartSettings();
+
   // Appearance settings: saved locally in this browser/device.
   const defaultTheme = {
     appBg:"#070b14", panelBg:"#17243b", toolsBg:"#18253c",
@@ -369,14 +401,15 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const pad=(max-min||Math.abs(max)*.0001)*.08,lo=min-pad,hi=max+pad,y=v=>top+(hi-v)/(hi-lo)*ch;
     const xStep=cw/values.length,bodyW=Math.max(2,Math.min(9,xStep*.62));
     ctx.font='10px Vazirmatn, sans-serif';ctx.textAlign="left";
-    for(let i=0;i<=5;i++){const gy=top+ch*i/5;ctx.strokeStyle="rgba(151,174,211,.12)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,gy);ctx.lineTo(w-right+4,gy);ctx.stroke();ctx.fillStyle="#8998b1";ctx.fillText((hi-(hi-lo)*i/5).toFixed(pairs[activePair].digits),w-right+8,gy+3);}
-    for(let i=0;i<=6;i++){const gx=left+cw*i/6;ctx.strokeStyle="rgba(151,174,211,.07)";ctx.beginPath();ctx.moveTo(gx,top);ctx.lineTo(gx,top+ch);ctx.stroke();const index=Math.min(values.length-1,Math.round((values.length-1)*i/6));ctx.fillStyle="#8998b1";ctx.fillText(new Date(values[index].timestamp).toISOString().slice(11,16),gx-14,h-8);}
-    values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2,up=v.close>=v.open,color=up?"#43e0b0":"#ff8298";ctx.strokeStyle=color;ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(cx,y(v.high));ctx.lineTo(cx,y(v.low));ctx.stroke();const yo=y(Math.max(v.open,v.close)),bh=Math.max(1.3,Math.abs(y(v.open)-y(v.close)));ctx.fillStyle=color;ctx.fillRect(cx-bodyW/2,yo,bodyW,bh);});
+    ctx.font=(chartSettings.scaleFont||10)+"px Vazirmatn, sans-serif";
+    for(let i=0;i<=5;i++){const gy=top+ch*i/5;if(chartSettings.horizontalGrid){ctx.strokeStyle="rgba(151,174,211,.12)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,gy);ctx.lineTo(w-right+4,gy);ctx.stroke();}if(chartSettings.priceScale){ctx.fillStyle="#8998b1";ctx.fillText((hi-(hi-lo)*i/5).toFixed(pairs[activePair].digits),w-right+8,gy+3);}}
+    for(let i=0;i<=6;i++){const gx=left+cw*i/6;if(chartSettings.verticalGrid){ctx.strokeStyle="rgba(151,174,211,.07)";ctx.beginPath();ctx.moveTo(gx,top);ctx.lineTo(gx,top+ch);ctx.stroke();}if(chartSettings.timeScale){const index=Math.min(values.length-1,Math.round((values.length-1)*i/6));ctx.fillStyle="#8998b1";ctx.fillText(new Date(values[index].timestamp).toISOString().slice(11,16),gx-14,h-8);}}
+    values.forEach((v,i)=>{const cx=left+i*xStep+xStep/2,up=v.close>=v.open,color=up?chartSettings.upColor:chartSettings.downColor;ctx.strokeStyle=color;ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(cx,y(v.high));ctx.lineTo(cx,y(v.low));ctx.stroke();const yo=y(Math.max(v.open,v.close)),bh=Math.max(1.3,Math.abs(y(v.open)-y(v.close)));ctx.fillStyle=color;ctx.fillRect(cx-bodyW/2,yo,bodyW,bh);});
     const plot={left,top,cw,ch,rightEdge:left+cw,bottom:top+ch,lo,hi,digits:pairs[activePair].digits};
     drawings.forEach(d=>renderDrawing(d,plot,ctx));
     if(draftPoint){const px=pointerPosition?.x??(left+draftPoint.x1*cw),py=pointerPosition?.y??(top+draftPoint.y1*ch);renderDrawing({...draftPoint,x2:Math.min(1,Math.max(0,(px-left)/cw)),y2:Math.min(1,Math.max(0,(py-top)/ch))},plot,ctx);}
     if(activeTool==="crosshair"&&pointerPosition){ctx.setLineDash([3,4]);ctx.strokeStyle="rgba(188,201,255,.75)";ctx.beginPath();ctx.moveTo(pointerPosition.x,top);ctx.lineTo(pointerPosition.x,top+ch);ctx.moveTo(left,pointerPosition.y);ctx.lineTo(left+cw,pointerPosition.y);ctx.stroke();ctx.setLineDash([]);}
-    const last=values[values.length-1].close,lastY=y(last);ctx.fillStyle="#1b9d7b";ctx.fillRect(w-right+5,lastY-9,60,18);ctx.fillStyle="#f1fff9";ctx.font="10px Vazirmatn";ctx.fillText(last.toFixed(pairs[activePair].digits),w-right+8,lastY+4);
+    const last=values[values.length-1].close,lastY=y(last);if(chartSettings.lastPrice&&chartSettings.priceScale){ctx.fillStyle="#1b9d7b";ctx.fillRect(w-right+5,lastY-9,60,18);ctx.fillStyle="#f1fff9";ctx.font=(chartSettings.scaleFont||10)+"px Vazirmatn";ctx.fillText(last.toFixed(pairs[activePair].digits),w-right+8,lastY+4);}
   }
   function renderDrawing(d, plot, target) {
     if (d.visible === false) return;
