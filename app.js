@@ -17,6 +17,10 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   let isPanning = false;
   let panStartX = 0;
   let panStartOffset = 0;
+  let priceScale = null;
+  let isPricePanning = false;
+  let panStartY = 0;
+  let panStartPriceScale = null;
   let rsiPeriod = Math.max(2,Math.min(50,Number(localStorage.getItem("mj-rsi-period")||14)));
   let currentSide = "bid";
   let activeSource = ["candl","twelveData"].includes(localStorage.getItem("mj-data-source")) ? localStorage.getItem("mj-data-source") : "dukascopy";
@@ -233,7 +237,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   function selectPair(pair){
     if(!pairs[pair]||!sourcePairs[activeSource].includes(pair))return;
     try { localStorage.setItem("mj-drawings-" + activePair, JSON.stringify(drawings)); } catch (_) {}
-    activePair=pair;chartOffset=0;renderSourcePairs();
+    activePair=pair;chartOffset=0;priceScale=null;renderSourcePairs();
     try { drawings = JSON.parse(localStorage.getItem("mj-drawings-" + activePair) || "[]"); } catch (_) { drawings = []; }
     draftPoint=null;selectedDrawing=null;refreshDrawingStylebar();
     $("#activePair").textContent=pair;$("#chartPair").textContent=pair;
@@ -249,7 +253,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   $("#timeframes").addEventListener("click",e=>{
     const btn=e.target.closest("button[data-frame]");
     if(!btn||btn.disabled)return;
-    activeFrame=btn.dataset.frame;chartOffset=0;$$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
+    activeFrame=btn.dataset.frame;chartOffset=0;priceScale=null;$("#timeframes button").forEach(b=>b.classList.toggle("active",b===btn));
     $("#chartFrame").textContent=frameNames[activeFrame];$("#currentTimeframeLabel").textContent=frameNames[activeFrame]+" · UTC";loadPairData();
   });
   $("#priceSide").addEventListener("change",e=>{currentSide=e.target.value==="ask"?"ask":"bid";loadPairData();});
@@ -339,7 +343,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
   chartTypeSelect.addEventListener("change",()=>{chartType=chartTypeSelect.value;try{localStorage.setItem("mj-chart-type",chartType);}catch(_){}drawChart();});
   $("#zoomIn").addEventListener("click",()=>{visibleCount=Math.max(24,Math.round(visibleCount*.8));chartOffset=0;drawChart();drawRsi();});
   $("#zoomOut").addEventListener("click",()=>{visibleCount=Math.min(1500,Math.round(visibleCount*1.25));chartOffset=0;drawChart();drawRsi();});
-  $("#resetZoom").addEventListener("click",()=>{visibleCount=180;chartOffset=0;drawChart();drawRsi();});
+  $("#resetZoom").addEventListener("click",()=>{visibleCount=180;chartOffset=0;priceScale=null;drawChart();drawRsi();});
   $("#rsiPeriod").value=String(rsiPeriod);$("#rsiPeriodLabel").textContent=String(rsiPeriod);
   $("#rsiPeriod").addEventListener("change",e=>{rsiPeriod=Math.max(2,Math.min(50,Number(e.target.value)||14));$("#rsiPeriodLabel").textContent=String(rsiPeriod);try{localStorage.setItem("mj-rsi-period",String(rsiPeriod));}catch(_){}drawRsi();});
 
@@ -464,13 +468,20 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     const end=Math.max(0,chartData.length-chartOffset),start=Math.max(0,end-visibleCount);
     return chartData.slice(start,end);
   }
+  function automaticPriceRange(values){
+    const min=Math.min(...values.map(v=>v.low)),max=Math.max(...values.map(v=>v.high));
+    const pad=(max-min||Math.abs(max)*.0001)*.08;
+    return {lo:min-pad,hi:max+pad};
+  }
+  function currentPriceRange(values){
+    return priceScale ? {lo:priceScale.lo,hi:priceScale.hi} : automaticPriceRange(values);
+  }
   function currentDrawingPlot(){
     const rect=canvas.getBoundingClientRect(),values=visibleCandles();
     if(!values.length)return null;
-    const min=Math.min(...values.map(v=>v.low)),max=Math.max(...values.map(v=>v.high));
-    const pad=(max-min||Math.abs(max)*.0001)*.08;
+    const range=currentPriceRange(values);
     const left=12,right=70,top=18,bottom=28,cw=Math.max(1,rect.width-left-right),ch=Math.max(1,rect.height-top-bottom);
-    return {left,top,cw,ch,rightEdge:left+cw,bottom:top+ch,lo:min-pad,hi:max+pad,digits:pairs[activePair].digits,values};
+    return {left,top,cw,ch,rightEdge:left+cw,bottom:top+ch,lo:range.lo,hi:range.hi,digits:pairs[activePair].digits,values};
   }
   function timeToChartX(timestamp,plot){
     const values=plot.values;if(!values?.length)return plot.left;
@@ -511,8 +522,10 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(!chartData.length){ctx.fillStyle="rgba(190,203,226,.72)";ctx.font='13px Vazirmatn, sans-serif';ctx.textAlign="center";ctx.fillText("برای نمایش نمودار M15، اتصال داده را برقرار کن",w/2,h/2);return;}
     const values=visibleCandles();
     if(!values.length){ctx.fillStyle="rgba(190,203,226,.72)";ctx.font="13px Vazirmatn, sans-serif";ctx.textAlign="center";ctx.fillText("برای نمایش داده، نمای نمودار را بازنشانی کن",w/2,h/2);return;}
-    const min=Math.min(...values.map(v=>v.low)),max=Math.max(...values.map(v=>v.high));
-    const pad=(max-min||Math.abs(max)*.0001)*.08,lo=min-pad,hi=max+pad,y=v=>top+(hi-v)/(hi-lo)*ch;
+    const range=currentPriceRange(values),lo=range.lo,hi=range.hi,y=v=>top+(hi-v)/(hi-lo)*ch;
+    canvas.dataset.visibleCandles=String(values.length);
+    canvas.dataset.priceMin=String(lo);
+    canvas.dataset.priceMax=String(hi);
     const xStep=cw/values.length,bodyW=Math.max(2,Math.min(9,xStep*.62));
     ctx.font='10px Vazirmatn, sans-serif';ctx.textAlign="left";
     ctx.font=(chartSettings.scaleFont||10)+"px Vazirmatn, sans-serif";
@@ -717,8 +730,15 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     return best;
   }
   canvas.addEventListener("pointermove",event=>{
-    pointerPosition={x:event.clientX-canvas.getBoundingClientRect().left,y:event.clientY-canvas.getBoundingClientRect().top};
-    if(isPanning){const rect=canvas.getBoundingClientRect(),barWidth=Math.max(1,(rect.width-82)/visibleCount);chartOffset=Math.max(0,Math.min(chartData.length-visibleCount,panStartOffset+Math.round((panStartX-event.clientX)/barWidth)));drawChart();return;}
+    const rect=canvas.getBoundingClientRect();
+    pointerPosition={x:event.clientX-rect.left,y:event.clientY-rect.top};
+    if(isPricePanning){
+      const values=visibleCandles(),height=Math.max(1,rect.height-46),range=panStartPriceScale.hi-panStartPriceScale.lo;
+      const shift=(event.clientY-panStartY)/height*range;
+      priceScale={lo:panStartPriceScale.lo+shift,hi:panStartPriceScale.hi+shift};
+      drawChart();return;
+    }
+    if(isPanning){const barWidth=Math.max(1,(rect.width-82)/visibleCount);chartOffset=Math.max(0,Math.min(chartData.length-visibleCount,panStartOffset+Math.round((panStartX-event.clientX)/barWidth)));drawChart();return;}
     if(dragHandle&&selectedDrawing){
       const p=chartPoint(event);
       if(dragHandle==="move"&&dragLastPoint){const dx=p.x-dragLastPoint.x,dy=p.y-dragLastPoint.y,oldX2=selectedDrawing.x2??selectedDrawing.x1,oldY2=selectedDrawing.y2??selectedDrawing.y1;selectedDrawing.x1+=dx;selectedDrawing.y1+=dy;selectedDrawing.x2=oldX2+dx;selectedDrawing.y2=oldY2+dy;if(selectedDrawing.type==="fibonacciExtension"){selectedDrawing.x3+=dx;selectedDrawing.y3+=dy;}}
@@ -729,11 +749,20 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     if(draftPoint){drawChart();return;}
     if(activeTool==="crosshair"||activeTool==="cursor")drawChart();
   });
-  canvas.addEventListener("pointerup",()=>{if(isPanning){isPanning=false;return;}if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();notify("ترسیم ذخیره شد.");}});
-  canvas.addEventListener("pointercancel",()=>{if(isPanning){isPanning=false;drawChart();}if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();drawChart();}});
+  canvas.addEventListener("pointerup",()=>{if(isPanning){isPanning=false;return;}if(isPricePanning){isPricePanning=false;return;}if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();notify("ترسیم ذخیره شد.");}});
+  canvas.addEventListener("pointercancel",()=>{if(isPanning){isPanning=false;drawChart();}if(isPricePanning){isPricePanning=false;drawChart();}if(dragHandle){dragHandle=null;dragLastPoint=null;persistDrawings();drawChart();}});
   canvas.addEventListener("pointerleave",()=>{pointerPosition=null;if(activeTool==="crosshair"&&!dragHandle)drawChart();});
   canvas.addEventListener("pointerdown",event=>{
     if(!chartData.length)return;
+    const rect=canvas.getBoundingClientRect(),localX=event.clientX-rect.left,localY=event.clientY-rect.top;
+    if(localX>=rect.width-70&&localY>=18&&localY<=rect.height-28){
+      const values=visibleCandles();
+      if(values.length){
+        priceScale=currentPriceRange(values);
+        panStartPriceScale={...priceScale};panStartY=event.clientY;isPricePanning=true;
+        canvas.setPointerCapture?.(event.pointerId);event.preventDefault();return;
+      }
+    }
     if(spaceHeld){isPanning=true;panStartX=event.clientX;panStartOffset=chartOffset;canvas.setPointerCapture?.(event.pointerId);event.preventDefault();return;}
     const p=chartPoint(event);
     if(activeTool==="cursor"){
@@ -775,7 +804,29 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     }
   });
   document.addEventListener("keyup",event=>{if(event.code==="Space")spaceHeld=false;});
-  canvas.addEventListener("wheel",event=>{if(!chartData.length)return;event.preventDefault();visibleCount=event.deltaY<0?Math.max(24,Math.round(visibleCount*.88)):Math.min(1500,Math.round(visibleCount*1.14));chartOffset=0;drawChart();drawRsi();},{passive:false});
+  canvas.addEventListener("wheel",event=>{
+    if(!chartData.length)return;
+    event.preventDefault();
+    const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+    const factor=event.deltaY<0?0.88:1.14;
+    if(x>=rect.width-70&&y>=18&&y<=rect.height-28){
+      const values=visibleCandles();if(!values.length)return;
+      const range=currentPriceRange(values),anchor=range.hi-(y-18)/Math.max(1,rect.height-46)*(range.hi-range.lo);
+      const nextSpan=Math.max((range.hi-range.lo)*0.05,Math.min((range.hi-range.lo)*20,(range.hi-range.lo)*factor));
+      const ratio=(anchor-range.lo)/(range.hi-range.lo);
+      priceScale={lo:anchor-nextSpan*ratio,hi:anchor+nextSpan*(1-ratio)};
+    }else{
+      const oldCount=visibleCount,nextCount=Math.max(24,Math.min(1500,Math.round(oldCount*factor)));
+      const plotLeft=12,plotWidth=Math.max(1,rect.width-82);
+      const fraction=Math.max(0,Math.min(1,(x-plotLeft)/plotWidth));
+      const oldEnd=Math.max(0,chartData.length-chartOffset),oldStart=Math.max(0,oldEnd-oldCount);
+      const anchorIndex=oldStart+fraction*oldCount;
+      const nextEnd=anchorIndex+nextCount*(1-fraction);
+      visibleCount=nextCount;
+      chartOffset=Math.max(0,Math.min(Math.max(0,chartData.length-visibleCount),Math.round(chartData.length-nextEnd)));
+    }
+    drawChart();drawRsi();
+  },{passive:false});
   function drawVolume(){
     const holder=$("#volumeBars");if(!holder)return;holder.innerHTML="";
     const data=chartData.slice(-34),vols=data.map(v=>v.volume).filter(v=>typeof v==="number"&&Number.isFinite(v)),max=vols.length?Math.max(...vols):0;
