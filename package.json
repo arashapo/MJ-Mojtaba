@@ -6,7 +6,7 @@
   "description": "Persian-first historical FX chart and data viewer with drawing tools",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check app.js && node --check server.js && node --check fibonacci.js && node --check electron-main.js && node --check preload.cjs && node --check playwright.config.js && node --check tests/ui/chart.spec.js",
+    "check": "node --check app.js && node --check server.js && node --check fibonacci.js && node --check indicators.js && node --check electron-main.js && node --check preload.cjs && node --check playwright.config.js && node --check tests/ui/chart.spec.js && node --check test/indicators.test.js",
     "test": "npm run check && node --test",
     "test:ui": "playwright test",
     "dist:win": "electron-builder --win nsis portable --x64 --publish never"
@@ -18,9 +18,9 @@
     "dukascopy-node": "1.52.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.56.1",
-    "electron": "^35.1.5",
-    "electron-builder": "^26.0.12"
+    "@playwright/test": "1.56.1",
+    "electron": "35.1.5",
+    "electron-builder": "26.0.12"
   },
   "main": "electron-main.js",
   "build": {
@@ -37,6 +37,7 @@
       "app.js",
       "styles.css",
       "fibonacci.js",
+      "indicators.js",
       "package.json",
       "node_modules/**/*",
       "!tests{,/**/*}",
