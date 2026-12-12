@@ -27,6 +27,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
   let historyDays = Math.max(1,Math.min(366,Number(localStorage.getItem("mj-history-days")||7)));
   let activeSource = ["candl","twelveData"].includes(localStorage.getItem("mj-data-source")) ? localStorage.getItem("mj-data-source") : "dukascopy";
   const candlCsvByPair = new Map();
+  const watchlistQuoteCache = new Map();
   let drawings = [];
   let draftPoint = null;
   let pointerPosition = null;
@@ -147,6 +148,8 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
       bold.textContent=pair;small.textContent=meta.label;labels.append(bold,small);name.append(icon,labels);
       const price=document.createElement("strong");price.textContent="—";
       const change=document.createElement("em");change.className="muted";change.textContent="—";
+      const cached=watchlistQuoteCache.get(activeSource+":"+currentSide+":"+pair);
+      if(cached){price.textContent=cached.price;change.textContent=cached.change;change.className=cached.change.startsWith("-")?"down":"up";}
       button.append(name,price,change);button.addEventListener("click",()=>selectPair(pair));list.append(button);
     });
     $("#searchPairs").value="";
@@ -157,6 +160,38 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
     $("#candlSiteLink").hidden=activeSource!=="candl";
     $("#priceSide").disabled=activeSource!=="dukascopy";
     $("#timeframes").querySelectorAll("button[data-frame]").forEach(button=>{const f=button.dataset.frame;const rows=candlCsvByPair.get(activePair)||[];const base=rows.length>1?minimumCandleInterval(rows):Infinity;button.disabled=activeSource==="twelveData"?false:activeSource==="dukascopy"?!["1m","5m","15m","30m","1H","2H","4H","1D","1M"].includes(f):!rows.length||frameMs[f]<base;});
+  }
+  function updateWatchlistRow(pair,quote){
+    const row=$(".pair-row").find(item=>item.dataset.pair===pair);if(!row)return;
+    row.querySelector("strong").textContent=quote.price;
+    const change=row.querySelector("em");change.textContent=quote.change;change.className=quote.change.startsWith("-")?"down":"up";
+  }
+  async function refreshWatchlistQuotes(){
+    const button=$("#refreshWatchlist"),status=$("#watchlistQuoteStatus"),source=activeSource,side=currentSide;
+    button.disabled=true;status.textContent="در حال دریافت قیمت نمادها...";
+    let success=0,failed=0;
+    for(const pair of sourcePairs[source]){
+      try{
+        let rows=[];
+        if(source==="candl")rows=candlCsvByPair.get(pair)||[];
+        else{
+          const url=source==="twelveData"
+            ? "/api/twelvedata/candles?pair="+encodeURIComponent(pair)+"&interval=1day&days=2"
+            : "/api/candles?pair="+encodeURIComponent(pairs[pair].instrument)+"&side="+encodeURIComponent(side)+"&timeframe=1d&days=2";
+          const response=await fetch(url,{cache:"no-store"}),payload=await response.json();
+          if(!response.ok)throw new Error(payload.hint||payload.error||"دریافت ناموفق");
+          rows=Array.isArray(payload.candles)?payload.candles:[];
+        }
+        if(rows.length){
+          const last=rows[rows.length-1],previous=rows.length>1?rows[rows.length-2]:last;
+          const pct=previous.close?((last.close-previous.close)/previous.close)*100:0;
+          const quote={price:Number(last.close).toFixed(pairs[pair].digits),change:(pct>=0?"+":"")+pct.toFixed(2)+"%"};
+          watchlistQuoteCache.set(source+":"+side+":"+pair,quote);updateWatchlistRow(pair,quote);success++;
+        }else failed++;
+      }catch(_){failed++;}
+    }
+    status.textContent=success+" از "+sourcePairs[source].length+" نماد به‌روزرسانی شد"+(failed?" · "+failed+" نماد بدون داده":"");
+    button.disabled=false;
   }
   function parseCsvLine(line){
     const cells=[];let value="",quoted=false;
@@ -215,6 +250,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
   }
   $("#dataProvider").value=activeSource;
   renderSourcePairs();
+  $("#refreshWatchlist").addEventListener("click",refreshWatchlistQuotes);
   $("#dataProvider").addEventListener("change",event=>{
     activeSource=["candl","twelveData"].includes(event.target.value)?event.target.value:"dukascopy";
     if(activeSource!=="twelveData")activeFrame="15m";
