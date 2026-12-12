@@ -43,7 +43,7 @@ async function candles(url, res) {
   const instrument = (url.searchParams.get("pair") || "eurusd").toLowerCase();
   const side = (url.searchParams.get("side") || "bid").toLowerCase();
   const requestedFrame = (url.searchParams.get("timeframe") || "15m").toLowerCase();
-  const dukascopyFrames = { "1m":"m1", "5m":"m5", "15m":"m15", "30m":"m30", "1h":"h1", "2h":"h1", "4h":"h4", "1d":"d1", "1mth":"d1" };
+  const dukascopyFrames = { "1m":"m1", "5m":"m5", "15m":"m15", "30m":"m30", "1h":"h1", "2h":"h1", "4h":"h4", "1d":"d1", "1w":"d1", "1mth":"d1" };
   const daysParam = url.searchParams.get("days");
   const requestedDays = daysParam === null ? 7 : Number(daysParam);
   if (!instruments[instrument]) return send(res,400,{error:"جفت‌ارز پشتیبانی نمی‌شود.",source:SOURCE});
