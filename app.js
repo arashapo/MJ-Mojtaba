@@ -238,7 +238,7 @@ import { DEFAULT_FIBONACCI_LEVELS } from "./fibonacci.js";
     draftPoint=null;selectedDrawing=null;refreshDrawingStylebar();
     $("#activePair").textContent=pair;$("#chartPair").textContent=pair;
     $("#priceSide").value=currentSide;
-    $$$(".pair-row").forEach(row=>row.classList.toggle("selected",row.dataset.pair===pair));
+    $(".pair-row").forEach(row=>row.classList.toggle("selected",row.dataset.pair===pair));
     loadPairData();
   }
   $$(".pair-row").forEach(row => row.addEventListener("click", () => selectPair(row.dataset.pair)));
