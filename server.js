@@ -164,8 +164,10 @@ async function twelveDataCandles(url,res) {
 }
 
 async function serveStatic(url,res) {
-  let pathname = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
-  const allowed = new Set(["/index.html","/app.js","/styles.css","/fibonacci.js"]);
+  let pathname;
+  try { pathname = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname); }
+  catch { res.writeHead(400); return res.end("Bad request"); }
+  const allowed = new Set(["/index.html","/app.js","/styles.css","/fibonacci.js","/indicators.js","/market-data.js"]);
   if (!allowed.has(pathname)) { res.writeHead(404); return res.end("Not found"); }
   try {
     const file = await readFile(path.join(ROOT,pathname.slice(1)));
