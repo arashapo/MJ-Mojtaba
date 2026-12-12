@@ -171,6 +171,7 @@ import { sma, ema, bollinger, macd } from "./indicators.js";
     button.disabled=true;status.textContent="در حال دریافت قیمت نمادها...";
     let success=0,failed=0;
     for(const pair of sourcePairs[source]){
+      if(source!==activeSource||side!==currentSide)break;
       try{
         let rows=[];
         if(source==="candl")rows=candlCsvByPair.get(pair)||[];
