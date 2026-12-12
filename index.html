@@ -92,25 +92,63 @@
           <div><span class="settings-kicker">PERSONAL APPEARANCE</span><h2 id="settingsTitle">تنظیمات ظاهری</h2><p>رنگ‌ها و پس‌زمینه محیط را مطابق سلیقه‌ات تغییر بده.</p></div>
           <button class="icon-button" id="closeSettings" aria-label="بستن">✕</button>
         </div>
-        <div class="settings-content">
-          <div class="settings-group">
-            <h3>رنگ بخش‌ها</h3>
-            <div class="color-setting"><label for="appBgColor">پس‌زمینه اصلی برنامه</label><input type="color" id="appBgColor" data-theme-color="appBg"></div>
-            <div class="color-setting"><label for="panelBgColor">پنل‌ها و کارت‌ها</label><input type="color" id="panelBgColor" data-theme-color="panelBg"></div>
-            <div class="color-setting"><label for="toolsBgColor">پنل ابزارها</label><input type="color" id="toolsBgColor" data-theme-color="toolsBg"></div>
-            <div class="color-setting"><label for="watchBgColor">پنل قیمت‌ها</label><input type="color" id="watchBgColor" data-theme-color="watchBg"></div>
-            <div class="color-setting"><label for="chartBgColor">پس‌زمینه نمودار</label><input type="color" id="chartBgColor" data-theme-color="chartBg"></div>
-            <div class="color-setting"><label for="accentColor">رنگ تأکیدی و انتخاب‌ها</label><input type="color" id="accentColor" data-theme-color="accent"></div>
-            <div class="color-setting"><label for="textColor">رنگ نوشته‌ها</label><input type="color" id="textColor" data-theme-color="text"></div>
-          </div>
-          <div class="settings-group chart-background-settings">
-            <h3>تصویر پس‌زمینه نمودار</h3>
-            <p class="settings-help">یک عکس از دستگاهت انتخاب کن. تصویر فقط در پشت نمودار قرار می‌گیرد.</p>
-            <label class="image-upload-button" for="chartBackgroundImage">انتخاب تصویر</label>
-            <input type="file" id="chartBackgroundImage" accept="image/*" hidden>
-            <div class="image-setting-row"><label for="imageOpacity">شفافیت تصویر</label><input type="range" id="imageOpacity" min="5" max="100" value="28"><output id="imageOpacityValue">۲۸٪</output></div>
-            <button class="remove-image-button" id="removeChartImage" type="button">حذف تصویر پس‌زمینه</button>
-            <small id="imageStatus" class="settings-help">هنوز تصویری انتخاب نشده است.</small>
+        <div class="settings-layout">
+          <nav class="settings-nav" aria-label="دسته‌بندی تنظیمات">
+            <button class="settings-tab active" data-settings-tab="symbol"><span>◈</span> نماد</button>
+            <button class="settings-tab" data-settings-tab="status"><span>☷</span> خط وضعیت</button>
+            <button class="settings-tab" data-settings-tab="scales"><span>↕</span> مقیاس‌ها</button>
+            <button class="settings-tab" data-settings-tab="canvas"><span>▦</span> بوم نمودار</button>
+            <button class="settings-tab" data-settings-tab="appearance"><span>◐</span> ظاهر</button>
+          </nav>
+          <div class="settings-pages">
+            <section class="settings-page active" data-settings-page="symbol">
+              <h3>تنظیمات نماد</h3>
+              <p class="settings-help">نحوه نمایش اطلاعات نماد انتخاب‌شده روی نمودار.</p>
+              <label class="setting-row"><span><b>نمایش اطلاعات OHLC</b><small>قیمت بازشدن، بیشینه، کمینه و بسته‌شدن</small></span><input type="checkbox" id="settingOhlc" checked></label>
+              <label class="setting-row"><span><b>نمایش نام نماد</b><small>عنوان جفت‌ارز در بالای نمودار</small></span><input type="checkbox" id="settingSymbolName" checked></label>
+              <label class="setting-row"><span><b>سمت قیمت</b><small>نوع قیمت مورد استفاده از منبع داده</small></span><select id="settingPriceSide"><option value="bid">Bid</option><option value="ask">Ask</option></select></label>
+            </section>
+            <section class="settings-page" data-settings-page="status" hidden>
+              <h3>خط وضعیت</h3>
+              <p class="settings-help">موارد اطلاعاتی قابل نمایش در سربرگ نمودار.</p>
+              <label class="setting-row"><span><b>نمایش نوار اطلاعات منبع</b><small>منبع داده و وضعیت اتصال</small></span><input type="checkbox" id="settingProvenance" checked></label>
+              <label class="setting-row"><span><b>نمایش اطلاعات OHLC</b><small>مقادیر کندل انتخاب‌شده یا آخرین کندل</small></span><input type="checkbox" id="settingLegend" checked></label>
+              <label class="setting-row"><span><b>نمایش زمان آخرین کندل</b><small>زمان آخرین داده دریافتی</small></span><input type="checkbox" id="settingLastTime" checked></label>
+            </section>
+            <section class="settings-page" data-settings-page="scales" hidden>
+              <h3>مقیاس‌ها</h3>
+              <p class="settings-help">تنظیمات محور قیمت و زمان در اطراف نمودار.</p>
+              <label class="setting-row"><span><b>نمایش مقیاس قیمت</b><small>اعداد سمت راست نمودار</small></span><input type="checkbox" id="settingPriceScale" checked></label>
+              <label class="setting-row"><span><b>نمایش مقیاس زمان</b><small>برچسب ساعت در پایین نمودار</small></span><input type="checkbox" id="settingTimeScale" checked></label>
+              <label class="setting-row"><span><b>نمایش برچسب آخرین قیمت</b><small>کادر قیمت در کنار محور قیمت</small></span><input type="checkbox" id="settingLastPrice" checked></label>
+              <label class="setting-row"><span><b>اندازه نوشته محور</b><small>اندازه اعداد و زمان‌ها</small></span><select id="settingScaleFont"><option value="9">کوچک</option><option value="10" selected>معمولی</option><option value="12">بزرگ</option></select></label>
+            </section>
+            <section class="settings-page" data-settings-page="canvas" hidden>
+              <h3>بوم نمودار</h3>
+              <p class="settings-help">شبکه، رنگ کندل‌ها و تصویر پس‌زمینه.</p>
+              <label class="setting-row"><span><b>شبکه افقی</b><small>خطوط راهنمای افقی نمودار</small></span><input type="checkbox" id="settingHorizontalGrid" checked></label>
+              <label class="setting-row"><span><b>شبکه عمودی</b><small>خطوط راهنمای عمودی نمودار</small></span><input type="checkbox" id="settingVerticalGrid" checked></label>
+              <label class="setting-row"><span><b>رنگ کندل صعودی</b><small>رنگ بدنه و سایه کندل‌های صعودی</small></span><input type="color" id="settingUpColor" value="#43e0b0"></label>
+              <label class="setting-row"><span><b>رنگ کندل نزولی</b><small>رنگ بدنه و سایه کندل‌های نزولی</small></span><input type="color" id="settingDownColor" value="#ff8298"></label>
+              <div class="settings-subgroup"><h4>تصویر پس‌زمینه نمودار</h4>
+                <label class="image-upload-button" for="chartBackgroundImage">انتخاب تصویر</label>
+                <input type="file" id="chartBackgroundImage" accept="image/*" hidden>
+                <div class="image-setting-row"><label for="imageOpacity">شفافیت تصویر</label><input type="range" id="imageOpacity" min="5" max="100" value="28"><output id="imageOpacityValue">۲۸٪</output></div>
+                <button class="remove-image-button" id="removeChartImage" type="button">حذف تصویر پس‌زمینه</button>
+                <small id="imageStatus" class="settings-help">هنوز تصویری انتخاب نشده است.</small>
+              </div>
+            </section>
+            <section class="settings-page" data-settings-page="appearance" hidden>
+              <h3>ظاهر</h3>
+              <p class="settings-help">رنگ بخش‌های برنامه را مطابق سلیقه‌ات تنظیم کن.</p>
+              <div class="color-setting"><label for="appBgColor">پس‌زمینه اصلی برنامه</label><input type="color" id="appBgColor" data-theme-color="appBg"></div>
+              <div class="color-setting"><label for="panelBgColor">پنل‌ها و کارت‌ها</label><input type="color" id="panelBgColor" data-theme-color="panelBg"></div>
+              <div class="color-setting"><label for="toolsBgColor">پنل ابزارها</label><input type="color" id="toolsBgColor" data-theme-color="toolsBg"></div>
+              <div class="color-setting"><label for="watchBgColor">پنل قیمت‌ها</label><input type="color" id="watchBgColor" data-theme-color="watchBg"></div>
+              <div class="color-setting"><label for="chartBgColor">پس‌زمینه نمودار</label><input type="color" id="chartBgColor" data-theme-color="chartBg"></div>
+              <div class="color-setting"><label for="accentColor">رنگ تأکیدی و انتخاب‌ها</label><input type="color" id="accentColor" data-theme-color="accent"></div>
+              <div class="color-setting"><label for="textColor">رنگ نوشته‌ها</label><input type="color" id="textColor" data-theme-color="text"></div>
+            </section>
           </div>
         </div>
         <div class="settings-footer"><button id="resetAppearance" class="reset-settings-button">بازگشت به پیش‌فرض</button><button id="doneSettings" class="done-settings-button">ذخیره و بستن</button></div>
