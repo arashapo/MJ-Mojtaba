@@ -7,13 +7,15 @@ export function parseProviderTimestamp(value) {
 }
 
 export function aggregateCandles(rows, frame) {
-  if (!Array.isArray(rows) || !rows.length || !["2h", "1mth"].includes(frame)) return rows || [];
+  if (!Array.isArray(rows) || !rows.length || !["2h", "1w", "1mth"].includes(frame)) return rows || [];
   const groups = new Map();
   for (const row of rows) {
     const date = new Date(row.timestamp);
     const bucket = frame === "2h"
       ? Math.floor(row.timestamp / 7200000) * 7200000
-      : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+      : frame === "1w"
+        ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7))
+        : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
     const current = groups.get(bucket);
     if (!current) groups.set(bucket, { ...row, timestamp: bucket });
     else {
