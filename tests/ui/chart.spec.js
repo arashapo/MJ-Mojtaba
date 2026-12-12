@@ -159,3 +159,38 @@ test("drawing JSON import and export work", async ({ page }) => {
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toContain("MJ-drawings-EUR-USD");
 });
+
+test("SMA EMA Bollinger and MACD controls activate and persist", async ({ page }) => {
+  const canvas = page.locator("#chartCanvas");
+  const before = await canvas.evaluate(el => el.toDataURL());
+  await page.locator("#showSma").check();
+  await page.locator("#showEma").check();
+  await page.locator("#showBollinger").check();
+  await expect.poll(() => canvas.evaluate(el => el.toDataURL())).not.toBe(before);
+  await page.locator("#showMacd").check();
+  await expect(page.locator("#macdPanel")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mj-indicators") || "{}").macd)).toBe(true);
+});
+
+test("2H and monthly intervals are requested from Twelve Data", async ({ page }) => {
+  let requested = "";
+  await page.route("**/api/twelvedata/candles**", async route => {
+    requested = route.request().url();
+    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({source:"Twelve fixture",candles})});
+  });
+  await page.locator("#dataProvider").selectOption("twelveData");
+  await page.locator('[data-frame="2H"]').click();
+  await expect.poll(() => requested).toContain("interval=2h");
+  await page.locator('[data-frame="1M"]').click();
+  await expect.poll(() => requested).toContain("interval=1month");
+});
+
+test("history range selector is sent to Dukascopy", async ({ page }) => {
+  let requested = "";
+  await page.route("**/api/candles**", async route => {
+    requested = route.request().url();
+    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({source:"UI fixture",candles})});
+  });
+  await page.locator("#historyDays").selectOption("30");
+  await expect.poll(() => requested).toContain("days=30");
+});
