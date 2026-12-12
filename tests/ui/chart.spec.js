@@ -43,6 +43,7 @@ test("chart type, zoom and RSI period controls work", async ({ page }) => {
 test("mouse wheel independently zooms time and price scales", async ({ page }) => {
   const canvas = page.locator("#chartCanvas");
   const bounds = await canvas.boundingBox();
+  await expect.poll(() => canvas.getAttribute("data-visible-candles")).not.toBeNull();
   const initialCount = Number(await canvas.getAttribute("data-visible-candles"));
   const initialMin = Number(await canvas.getAttribute("data-price-min"));
   const initialMax = Number(await canvas.getAttribute("data-price-max"));
